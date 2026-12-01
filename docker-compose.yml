@@ -1,0 +1,6 @@
+name: ef-accessflow-${ACCESSFLOW_STAGE:-dev}
+
+include:
+  - path:
+      - docker/compose.base.yml
+      - docker/compose.${ACCESSFLOW_STAGE:-dev}.yml

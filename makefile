@@ -1,0 +1,60 @@
+STAGE ?= dev
+
+ifeq ($(STAGE),dev)
+ENV_FILE ?= .env
+else ifeq ($(STAGE),prod)
+ENV_FILE ?= docker/.env.prod
+else
+$(error STAGE must be dev or prod)
+endif
+
+COMPOSE := ACCESSFLOW_STAGE="$(STAGE)" docker compose --env-file "$(ENV_FILE)"
+
+.DEFAULT_GOAL := help
+.PHONY: help env init config up ps logs down smoke test-delivery
+
+help:
+	@printf '%s\n' 'make init          Create local settings and start the stack' \
+		'make config        Validate the Compose model' \
+		'make smoke         Check HTTP endpoints of the running stack' \
+		'make ps / logs     Inspect services (optionally SERVICE=activepieces)' \
+		'make down          Stop the stack and preserve volumes' \
+		'make test-delivery Run the Activepieces delivery tests (DEV)' \
+		'STAGE=prod         Select production configuration'
+
+env:
+	@sh docker/scripts/create-env.sh "$(ENV_FILE)"
+
+init: up
+
+config: env
+	$(COMPOSE) config --quiet
+
+up: env
+	$(COMPOSE) up --detach --wait --wait-timeout 600
+
+ps:
+	$(COMPOSE) ps -a
+
+logs:
+	$(COMPOSE) logs --tail 100 $(SERVICE)
+
+down:
+	$(COMPOSE) down
+
+smoke:
+	@set -eu; \
+		erpnext=$$($(COMPOSE) port erpnext-frontend 8080); \
+		activepieces=$$($(COMPOSE) port activepieces 80); \
+		curl -fsS --max-time 10 "http://$$erpnext/api/method/ping" | grep -q pong; \
+		curl -fsS --max-time 10 "http://$$activepieces/api/v1/health" >/dev/null; \
+		$(COMPOSE) exec -T mockserver /mockserver-healthcheck; \
+		printf '%s\n' 'ERPNext, Activepieces and Mock Server responded.'
+
+test-delivery:
+	@set -eu; \
+		if [ -z "$${ACCESSFLOW_MOCK_SERVER_URL:-}" ]; then \
+			mockserver=$$($(COMPOSE) port mockserver 1080); \
+			export ACCESSFLOW_MOCK_SERVER_URL="http://$$mockserver"; \
+		fi; \
+		python3 -B tests/activepieces/test_delivery.py -v

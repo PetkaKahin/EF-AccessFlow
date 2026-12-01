@@ -1,0 +1,41 @@
+# Демонстрация доставки в Activepieces
+
+Первый автопрогон проверяет опубликованный flow доставки. Он подаёт тестовое событие `Approved`, настраивает ответы Mock Server и сверяет поступившие запросы и итоговые состояния. Для входа и адресов получателей используется [тестовый образец](../tests/activepieces/delivery.example.json). Контракт ERPNext согласуется отдельно.
+
+## Ручная настройка flow
+
+1. В тестовом проекте Activepieces создай flow с триггером **Webhook → Catch Webhook**. В тестовом образце `services` содержит список получателей, а `id`, `employee` и `duration_days` передаются дальше в HTTP body.
+2. Настрой маршруты по значениям из `services`. Для `GitLab` отправляй POST на `/accessflow-test/gitlab`, для `Jira` — на `/accessflow-test/jira`. Базовый URL должен быть доступен воркеру Activepieces. Подставляй поля из `recipient_body` и имя текущего получателя в `service`.
+3. В **HTTP → Send HTTP request** задай **Timeout** в 2 секунды и **On Failure → Continue flow on all errors**. Проверь эти настройки в установленной версии piece. Успешный HTTP-ответ даёт `delivered`, отказ, временная ошибка и тайм-аут дают `failed`. Обрабатывай каждого выбранного получателя и включай в итог только сервисы из входного события. [Настройки HTTP piece](https://github.com/activepieces/activepieces/blob/main/packages/pieces/core/http/src/lib/actions/send-http-request-action.ts)
+4. В конце добавь **Webhook → Return Response** из того же piece, выбери JSON и **Flow Execution → Stop**, затем верни HTTP 200 с итогом. Например, для частичного сбоя ответ выглядит так:
+
+   ```json
+   {"deliveries":{"GitLab":"failed","Jira":"delivered"}}
+   ```
+
+5. Опубликуй flow и возьми URL синхронного вебхука с окончанием `/sync`. В интерфейсе **Runs** можно открыть конкретный запуск, просмотреть HTTP-шаги и итоговый ответ. После проверки сохрани экспорт и перечисли необходимые connections. [Сборка flow](https://www.activepieces.com/docs/flows/building-flows) · [Webhook Return Response](https://github.com/activepieces/activepieces/blob/main/packages/pieces/core/webhook/src/lib/actions/return-response.ts)
+
+## Запуск тестов
+
+Нужны Python 3.10+, опубликованный тестовый flow и выделенный Mock Server. Во время прогона тесты создают и удаляют ожидания своего префикса `/accessflow-test/`. Запускай их последовательно и используй этот префикс только для тестов. Управляющий URL Mock Server должен быть доступен машине, с которой запускаются тесты. [Mock Server в Docker](https://www.mock-server.com/where/docker.html)
+
+```sh
+export ACCESSFLOW_DELIVERY_URL='http://localhost:8081/api/v1/webhooks/<flow-id>/sync'
+export ACCESSFLOW_MOCK_SERVER_URL='http://localhost:1080'
+python3 -B tests/activepieces/test_delivery.py -v
+```
+
+URL в примере заменяются адресами тестового окружения. При запуске через `make test-delivery` адрес Mock Server берётся из Docker для DEV. Если вход защищён заголовками, передай их через `ACCESSFLOW_DELIVERY_HEADERS` как JSON-объект со строковыми значениями. Альтернативный образец передаётся через `ACCESSFLOW_DELIVERY_FIXTURE`. В образце `$request_id` заменяется уникальным ID заявки, `$services` — списком получателей, `$service` — именем текущего получателя. [Docker-окружение](docker.md#первый-запуск-dev)
+
+| Сценарий | Mock Server | Проверяемый итог |
+| --- | --- | --- |
+| Один сервис | GitLab отвечает HTTP 200 | Есть запрос к GitLab, у него `delivered`. Запроса к Jira нет. |
+| Частичный сбой | GitLab отвечает HTTP 403, Jira — HTTP 200 | Оба запроса дошли до адресатов. У GitLab `failed`, у Jira `delivered`. |
+| Временная недоступность | GitLab отвечает HTTP 503 | Запрос дошёл до адресата, итог `failed`. |
+| Тайм-аут | GitLab задерживает ответ на 5 секунд | Запрос дошёл до адресата, итог `failed`. |
+
+## Ручная приёмка
+
+На демонстрационном стенде оператор заранее задаёт ответы Mock Server. Проверяющий создаёт заявку на два сервиса в ERPNext и согласует её в Telegram. В интерфейсе он сверяет `Approved`, автора и время решения, затем открывает результаты доставки и видит «Доставлен» у одного получателя и «Ошибка» у другого. Вторую заявку он отклоняет и проверяет, что доставка для неё отсутствует. Состояние «Ожидает отправки» проверяется до первой попытки на стенде с управляемой доставкой.
+
+Автотесты этого набора покрывают шаг доставки в изоляции. Проверки транзакций ERPNext, событий `Pending` и `Rejected`, Telegram и повторной обработки описаны в [матрице сценариев](testing.md#матрица-сценариев).

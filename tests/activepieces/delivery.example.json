@@ -1,0 +1,20 @@
+{
+  "route_prefix": "/accessflow-test",
+  "routes": {
+    "GitLab": "/accessflow-test/gitlab",
+    "Jira": "/accessflow-test/jira"
+  },
+  "event": {
+    "id": "$request_id",
+    "status": "Approved",
+    "employee": "EMP-DEMO",
+    "services": "$services",
+    "duration_days": 30
+  },
+  "recipient_body": {
+    "id": "$request_id",
+    "employee": "EMP-DEMO",
+    "service": "$service",
+    "duration_days": 30
+  }
+}

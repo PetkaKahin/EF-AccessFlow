@@ -1,0 +1,77 @@
+# Docker-окружение AccessFlow
+
+## Уровни конфигурации
+
+| Уровень | Что включает |
+| --- | --- |
+| `base` | ERPNext/Frappe, Activepieces Community, Mock Server, их базы, очереди, тома и проверки готовности. Порты хоста не публикуются. |
+| `dev` | Локальные веб-интерфейсы и порт Mock Server для тестов. Проект Compose `ef-accessflow-dev`, настройки в `.env`. |
+| `prod` | Отдельный проект Compose `ef-accessflow-prod`. Интерфейсы ERPNext и Activepieces привязаны к loopback для HTTPS-прокси на хосте. Mock Server доступен в сети Docker. Настройки в `docker/.env.prod`. |
+
+Compose выбирает слой `dev` по умолчанию. Проверить общий слой отдельно можно командой `docker compose --env-file .env -f docker/compose.base.yml config --quiet`. У `dev` и `prod` собственные БД, очереди и тома. Для параллельного запуска выбери разные порты ERPNext и Activepieces в файлах окружения.
+
+## Раскладка файлов
+
+| Путь | Назначение |
+| --- | --- |
+| `docker-compose.yml` | Точка входа. Подключает `base` и слой из `ACCESSFLOW_STAGE`. |
+| `makefile` | Инициализация, запуск, диагностика и тесты. `STAGE=prod` выбирает окружение для стенда. |
+| `env.example` | Шаблон настроек и закреплённые версии образов. |
+| `.env`, `docker/.env.prod` | Настройки и сгенерированные секреты. Исключены из Git и контекста сборки. |
+| `.gitignore`, `.dockerignore` | Исключения для секретов и локальных артефактов. |
+| `docker/` | Слои `compose.base.yml`, `compose.dev.yml`, `compose.prod.yml` и скрипты инициализации. |
+| `docs/` | Документация архитектуры, окружения, интеграций и тестирования. |
+
+## Первый запуск DEV
+
+Нужны Docker Engine, Docker Compose с поддержкой `include` (2.20.3+), GNU Make, OpenSSL и curl. Образы и совместимые зависимости заданы в `env.example`. За основу взята версия ERPNext 16, Activepieces работает с PostgreSQL и Redis. [Модули Compose](https://docs.docker.com/compose/how-tos/multiple-compose-files/include/) · [Frappe Docker](https://github.com/frappe/frappe_docker) · [Activepieces Docker Compose](https://www.activepieces.com/docs/install/options/docker-compose)
+
+```sh
+make init
+make smoke
+```
+
+`make init` создаёт `.env` с правами `0600`, запускает сервисы и ждёт их готовности. Контейнер `erpnext-init` после запуска MariaDB и Redis создаёт сайт `accessflow.localhost` и устанавливает ERPNext. Загрузка образов и установка нового сайта могут занять несколько минут. Статус `Exited (0)` означает успешное завершение. При повторном запуске используются те же секреты и тома.
+
+| Компонент | Адрес с хоста в DEV | Адрес между контейнерами |
+| --- | --- | --- |
+| ERPNext | `http://localhost:8080` | `http://erpnext-frontend:8080` |
+| Activepieces | `http://localhost:8081` | `http://activepieces` |
+| Mock Server | `http://localhost:1080/mockserver/dashboard` | `http://mockserver:1080` |
+
+В ERPNext войди как `Administrator` с паролем из `ERPNEXT_ADMIN_PASSWORD` в `.env`. В Activepieces создай первого пользователя через веб-интерфейс. Для разработки и приёмки нужны отдельные учётные записи. Установка `access_flow`, демонстрационные записи и импорт flow выполняются по мере их готовности. [Настройка flow и автопроверка](activepieces-demo.md)
+
+### Язык интерфейса и администратор
+
+- **ERPNext/Frappe.** Русский перевод входит в образ. Инициализация нового сайта включает запись **Language → ru**. Если на ранее созданном сайте русский отсутствует, открой список **Language**, найди запись `ru`, установи **Enabled**, сохрани и обнови страницу. Для языка сайта по умолчанию выбери **System Settings → Language → Русский**. Для отдельной учётной записи выбери язык в её карточке **User** и войди заново. Встроенный логин `Administrator` закреплён в Frappe. [Настройка языка ERPNext](https://docs.frappe.io/erpnext/set-language) · [Встроенные пользователи Frappe](https://github.com/frappe/frappe/blob/v16.61.0/frappe/core/doctype/user/user.py#L722-L727)
+- **Activepieces.** После входа выбери **Account Settings → Language → Русский**. Если редактор был открыт до обновления, перезагрузи страницу с очисткой кеша через `Ctrl+Shift+R`. Русский словарь в версии `0.94.0-hotfix.1` частичный, для остальных строк используется английский. Для входа используется email. [Русский словарь Activepieces](https://github.com/activepieces/activepieces/blob/0.94.0-hotfix.1/packages/web/public/locales/ru/translation.json)
+
+Сервис `activepieces-locale-init` в слое `base` копирует статические ресурсы официального образа и добавляет встроенный `ru` в список языков и меню. В `dev` и `prod` Activepieces запускается из того же официального образа и читает подготовленные ресурсы из тома `activepieces-web-assets`, подключённого для чтения. Патч рассчитан на версию образа из `env.example`. При её обновлении проверь запуск, меню языка и журнал `make logs SERVICE=activepieces-locale-init`. [Скрипт подготовки русского интерфейса](../docker/scripts/patch-activepieces-ru.mjs)
+
+## Настройка слоя PROD
+
+1. Выполни `make STAGE=prod env`. Открой `docker/.env.prod`, задай публичный HTTPS-адрес Activepieces в `AP_FRONTEND_URL` и при необходимости выбери порты для прокси.
+2. Настрой HTTPS-прокси на хосте Ubuntu 22.04. Проксируй ERPNext на `127.0.0.1:8080`, Activepieces на `127.0.0.1:8081`. Передавай исходные `Host`, `X-Forwarded-Proto` и поддержи WebSocket. Публичный адрес понадобится для Telegram updates.
+3. Выполни `make STAGE=prod config`, затем `make STAGE=prod init` и `make STAGE=prod smoke`. Smoke проверяет локальные адреса контейнеров и прокси-целей. Публичный HTTPS, импорт flow и подключение Telegram проверяются на стенде.
+
+## Повседневные команды
+
+| Команда | Назначение |
+| --- | --- |
+| `make config` | Проверить модель Compose. |
+| `make ps` | Посмотреть состояние контейнеров, включая `erpnext-init`. |
+| `make logs SERVICE=erpnext-init` | Проверить завершение первичной установки. |
+| `make logs SERVICE=activepieces` | Посмотреть запуск, миграции и ошибки Activepieces. |
+| `make smoke` | Проверить Frappe ping, здоровье API Activepieces и Mock Server. |
+| `make test-delivery` | Проверить опубликованный тестовый flow с параметрами из [инструкции](activepieces-demo.md#запуск-тестов). |
+| `make down` | Остановить контейнеры с сохранением томов. |
+
+Если порт занят, измени соответствующий `*_PORT` в файле окружения и повтори запуск. При ошибке установки ERPNext сначала посмотри журнал `erpnext-init`. Дополнительные параметры Docker Compose к PROD передавай с `ACCESSFLOW_STAGE=prod docker compose --env-file docker/.env.prod`.
+
+## Обновления и данные
+
+Файлы сайта, MariaDB, очередь ERPNext, PostgreSQL и очередь Activepieces находятся в именованных томах. Сохраняй резервные копии вне репозитория и храни соответствующий файл окружения вместе с зашифрованной копией. Активные подключения Activepieces зависят от `AP_ENCRYPTION_KEY`. Базы сохраняют свои первоначальные пароли после инициализации, поэтому для ротации нужно обновить учётные данные в самой БД.
+
+Для копии ERPNext используй `docker compose exec erpnext-backend bench --site accessflow.localhost backup --with-files`, затем скопируй полученные файлы за пределы Compose. Для копии PostgreSQL используй `docker compose exec -T activepieces-db pg_dump -U activepieces -Fc activepieces` с перенаправлением в файл вне проекта. Восстановление проверяй в отдельном проекте Compose с соответствующим ключом шифрования Activepieces. [Bench Backup](https://docs.frappe.io/framework/user/en/bench/reference/backup) · [pg_dump](https://www.postgresql.org/docs/16/app-pgdump.html)
+
+Обновляй образы после создания резервной копии и сверки инструкции версии. Миграция ERPNext запускается через `docker compose exec erpnext-backend bench --site accessflow.localhost migrate`. Для `access_flow` можно будет задать собственный образ через `ERPNEXT_IMAGE` и установить приложение на сайт через Bench. Текущий init заботится об установке ERPNext. [Bench Migrate](https://docs.frappe.io/framework/user/en/bench/reference/migrate) · [Сборка образа с приложениями](https://frappe.github.io/frappe_docker/02-setup/02-build-setup.html)

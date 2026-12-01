@@ -1,0 +1,11 @@
+services:
+  erpnext-frontend:
+    environment:
+      TRUST_UPSTREAM_FORWARDED_PROTO: "on"
+    ports:
+      - "127.0.0.1:${ERPNEXT_PORT:-8080}:8080"
+  activepieces:
+    environment:
+      AP_FRONTEND_URL: ${AP_FRONTEND_URL:?Set the public Activepieces HTTPS URL in docker/.env.prod}
+    ports:
+      - "127.0.0.1:${ACTIVEPIECES_PORT:-8081}:80"
