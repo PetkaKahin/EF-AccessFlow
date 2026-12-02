@@ -31,7 +31,7 @@ config: env
 	$(COMPOSE) config --quiet
 
 up: env
-	$(COMPOSE) up --detach --wait --wait-timeout 600
+	$(COMPOSE) up --build --detach --wait --wait-timeout 600
 
 ps:
 	$(COMPOSE) ps -a

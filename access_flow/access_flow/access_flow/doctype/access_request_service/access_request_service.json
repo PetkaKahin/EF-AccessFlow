@@ -1,0 +1,19 @@
+{
+  "doctype": "DocType",
+  "name": "Access Request Service",
+  "module": "Access Flow",
+  "field_order": [
+    "service"
+  ],
+  "fields": [
+    {
+      "fieldname": "service",
+      "label": "Service",
+      "fieldtype": "Link",
+      "options": "Access Service",
+      "reqd": 1,
+      "in_list_view": 1
+    }
+  ],
+  "istable": 1
+}

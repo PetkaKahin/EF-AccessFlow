@@ -1,0 +1,67 @@
+{
+  "doctype": "DocType",
+  "name": "Access Request",
+  "module": "Access Flow",
+  "field_order": [
+    "employee",
+    "services",
+    "duration_days",
+    "approver",
+    "status"
+  ],
+  "fields": [
+    {
+      "fieldname": "employee",
+      "label": "Employee",
+      "fieldtype": "Link",
+      "options": "Employee",
+      "reqd": 1,
+      "in_list_view": 1
+    },
+    {
+      "fieldname": "services",
+      "label": "Services",
+      "fieldtype": "Table",
+      "options": "Access Request Service",
+      "reqd": 1
+    },
+    {
+      "fieldname": "duration_days",
+      "label": "Duration (Days)",
+      "fieldtype": "Int",
+      "reqd": 1,
+      "non_negative": 1
+    },
+    {
+      "fieldname": "approver",
+      "label": "Approver",
+      "fieldtype": "Link",
+      "options": "User",
+      "read_only": 1
+    },
+    {
+      "fieldname": "status",
+      "label": "Status",
+      "fieldtype": "Select",
+      "options": "Pending\nApproved\nRejected",
+      "default": "Pending",
+      "read_only": 1,
+      "in_list_view": 1
+    }
+  ],
+  "autoname": "format:AR-{#####}",
+  "track_changes": 1,
+  "permissions": [
+    {
+      "role": "System Manager",
+      "read": 1,
+      "create": 1
+    },
+    {
+      "role": "Access Flow Requester",
+      "read": 1,
+      "create": 1,
+      "if_owner": 1
+    }
+  ]
+}

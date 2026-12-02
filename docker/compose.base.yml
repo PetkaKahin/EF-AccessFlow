@@ -1,5 +1,10 @@
 x-erpnext: &erpnext
-  image: ${ERPNEXT_IMAGE:-frappe/erpnext:v16.61.0}
+  image: ef-accessflow-erpnext:local
+  build:
+    context: ..
+    dockerfile: docker/ERPNext.Dockerfile
+    args:
+      ERPNEXT_IMAGE: ${ERPNEXT_IMAGE:-frappe/erpnext:v16.61.0}
   restart: unless-stopped
   volumes:
     - erpnext-sites:/home/frappe/frappe-bench/sites

@@ -1,0 +1,49 @@
+{
+  "doctype": "DocType",
+  "name": "Access Service",
+  "module": "Access Flow",
+  "field_order": [
+    "service_name",
+    "approver"
+  ],
+  "fields": [
+    {
+      "fieldname": "service_name",
+      "label": "Service Name",
+      "fieldtype": "Data",
+      "reqd": 1,
+      "unique": 1,
+      "in_list_view": 1
+    },
+    {
+      "fieldname": "approver",
+      "label": "Approver",
+      "fieldtype": "Link",
+      "options": "User",
+      "reqd": 1,
+      "permlevel": 1,
+      "in_standard_filter": 1
+    }
+  ],
+  "autoname": "field:service_name",
+  "track_changes": 1,
+  "permissions": [
+    {
+      "role": "System Manager",
+      "read": 1,
+      "create": 1,
+      "write": 1
+    },
+    {
+      "role": "System Manager",
+      "read": 1,
+      "permlevel": 1,
+      "write": 1
+    },
+    {
+      "role": "Access Flow Requester",
+      "read": 1,
+      "select": 1
+    }
+  ]
+}

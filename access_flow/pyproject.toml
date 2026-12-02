@@ -1,0 +1,11 @@
+[build-system]
+requires = ["setuptools"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "access_flow"
+version = "0.1.0"
+description = "Access request workflow for ERPNext"
+
+[tool.setuptools.package-data]
+access_flow = ["modules.txt", "fixtures/*.json", "access_flow/doctype/*/*.json"]

@@ -39,7 +39,16 @@ make smoke
 | Activepieces | `http://localhost:8081` | `http://activepieces` |
 | Mock Server | `http://localhost:1080/mockserver/dashboard` | `http://mockserver:1080` |
 
-В ERPNext войди как `Administrator` с паролем из `ERPNEXT_ADMIN_PASSWORD` в `.env`. В Activepieces создай первого пользователя через веб-интерфейс. Для разработки и приёмки нужны отдельные учётные записи. Установка `access_flow`, демонстрационные записи и импорт flow выполняются по мере их готовности. [Настройка flow и автопроверка](activepieces-demo.md)
+В ERPNext войди как `Administrator` с паролем из `ERPNEXT_ADMIN_PASSWORD` в `.env`. В Activepieces создай первого пользователя через веб-интерфейс. Для разработки и приёмки нужны отдельные учётные записи. `make init` собирает образ с `access_flow` и устанавливает приложение на сайт. Демонстрационные записи и импорт flow добавляются по мере реализации. [Настройка flow и автопроверка](activepieces-demo.md)
+
+Для доступа к ERPNext с другого устройства в локальной сети задай `ERPNEXT_BIND_ADDRESS` в `.env` равным локальному IPv4-адресу хоста и выполни `make up`. Открывай ERPNext по этому адресу и порту `ERPNEXT_PORT` также на самом хосте. По умолчанию ERPNext доступен на `127.0.0.1`.
+
+### Первая заявка
+
+1. В ERPNext под администратором найди `User` и создай активного пользователя, который будет согласующим.
+2. Найди `Employee` и заведи сотрудника, которому нужен доступ. Если он также будет заявителем, свяжи его запись `Employee` с отдельной учётной записью через `User ID` и назначь этой учётной записи роль `Access Flow Requester`.
+3. Найди `Access Service`, создай сервис, например Jira, и выбери согласующего в поле `Approver`.
+4. Найди `Access Request`, нажми **New**, выбери сотрудника, добавь Jira в таблицу `Services` и введи срок в днях. После сохранения проверь `Pending` и автоматически выбранного согласующего. Если у выбранных сервисов разные ответственные, отправь отдельные заявки.
 
 ### Язык интерфейса и администратор
 
@@ -74,4 +83,4 @@ make smoke
 
 Для копии ERPNext используй `docker compose exec erpnext-backend bench --site accessflow.localhost backup --with-files`, затем скопируй полученные файлы за пределы Compose. Для копии PostgreSQL используй `docker compose exec -T activepieces-db pg_dump -U activepieces -Fc activepieces` с перенаправлением в файл вне проекта. Восстановление проверяй в отдельном проекте Compose с соответствующим ключом шифрования Activepieces. [Bench Backup](https://docs.frappe.io/framework/user/en/bench/reference/backup) · [pg_dump](https://www.postgresql.org/docs/16/app-pgdump.html)
 
-Обновляй образы после создания резервной копии и сверки инструкции версии. Миграция ERPNext запускается через `docker compose exec erpnext-backend bench --site accessflow.localhost migrate`. Для `access_flow` можно будет задать собственный образ через `ERPNEXT_IMAGE` и установить приложение на сайт через Bench. Текущий init заботится об установке ERPNext. [Bench Migrate](https://docs.frappe.io/framework/user/en/bench/reference/migrate) · [Сборка образа с приложениями](https://frappe.github.io/frappe_docker/02-setup/02-build-setup.html)
+Обновляй образы после создания резервной копии и сверки инструкции версии. Миграция ERPNext запускается через `docker compose exec erpnext-backend bench --site accessflow.localhost migrate`. `ERPNEXT_IMAGE` задаёт базовый образ ERPNext, поверх которого собирается образ с приложением `access_flow`. [Bench Migrate](https://docs.frappe.io/framework/user/en/bench/reference/migrate) · [Сборка образа с приложениями](https://frappe.github.io/frappe_docker/02-setup/02-build-setup.html)

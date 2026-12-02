@@ -31,3 +31,8 @@ else
         bench --site "$ERPNEXT_SITE" install-app erpnext
     fi
 fi
+
+apps=$(bench --site "$ERPNEXT_SITE" list-apps --format json)
+if ! env/bin/python -c 'import json, sys; sys.exit("access_flow" not in json.load(sys.stdin)[sys.argv[1]])' "$ERPNEXT_SITE" <<<"$apps"; then
+    bench --site "$ERPNEXT_SITE" install-app access_flow
+fi
