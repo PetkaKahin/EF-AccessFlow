@@ -34,7 +34,7 @@ test("authorized delivery forwards JSON only to the fixed Telegram endpoint", as
     const payload = { chat_id: 123, text: "Test" };
     t.mock.method(globalThis, "fetch", async (url, options) => {
         assert.equal(url, "https://api.telegram.org/bot123456:example-token/sendMessage");
-        assert.equal(options.redirect, "error");
+        assert.equal(options.redirect, "manual");
         assert.deepEqual(options.headers, { "Content-Type": "application/json" });
         assert.deepEqual(JSON.parse(options.body), payload);
         return Response.json({ ok: true, result: { message_id: 42 } });
@@ -66,6 +66,12 @@ test("upstream failures return status without leaking the upstream URL or reques
     const rejected = await relay("sendMessage", args);
     assert.equal(rejected.status, 429);
     assert.deepEqual(await rejected.json(), { ok: false, error: "telegram_rejected", error_code: 429 });
+    upstream.mock.mockImplementation(async () => Response.json(
+        { ok: true }, { status: 302, headers: { Location: "https://other.example.test/" } },
+    ));
+    const redirect = await relay("sendMessage", args);
+    assert.equal(redirect.status, 502);
+    assert.deepEqual(await redirect.json(), { ok: false, error: "telegram_rejected" });
     upstream.mock.mockImplementation(async () => { throw new Error(config.TELEGRAM_BOT_TOKEN); });
     const unavailable = await relay("sendMessage", args);
     assert.equal(unavailable.status, 502);
