@@ -1,0 +1,17 @@
+{
+  "add_total_row": 0,
+  "disable_prepared_report_automation": 1,
+  "disabled": 0,
+  "doctype": "Report",
+  "is_standard": "Yes",
+  "module": "Access Flow",
+  "name": "Access Request Overview",
+  "prepared_report": 0,
+  "ref_doctype": "Access Request",
+  "report_name": "Access Request Overview",
+  "report_type": "Script Report",
+  "roles": [
+    {"role": "Access Flow Manager"},
+    {"role": "System Manager"}
+  ]
+}

@@ -21,3 +21,11 @@ Decided At,Время решения
 Telegram Notification,Уведомление Telegram
 Retrying,Ожидает повторной отправки,Access Request
 Sent,Отправлено,Access Request
+Access Flow Manager,Руководитель Access Flow
+Access Request Overview,Сводка по заявкам на доступ
+Request Scope,Охват заявок
+All Requests,Все заявки
+Assigned to Me,Назначенные мне
+Average Time to Decision (Hours),"Среднее время до решения, ч"
+Choose a supported request scope.,Выберите допустимый охват заявок.
+From Date must be on or before To Date.,Дата начала должна быть не позже даты окончания.

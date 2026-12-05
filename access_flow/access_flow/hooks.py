@@ -4,7 +4,9 @@ app_publisher = "AccessFlow"
 app_description = "Access request workflow for ERPNext"
 
 fixtures = [
-    {"dt": "Role", "filters": [["name", "in", ["Access Flow Requester", "Access Flow Integration"]]]},
+    {"dt": "Role", "filters": [["name", "in", [
+        "Access Flow Requester", "Access Flow Integration", "Access Flow Manager",
+    ]]]},
 ]
 
 doctype_js = {"User": "public/js/user.js"}
