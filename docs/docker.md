@@ -48,7 +48,7 @@ make smoke
 1. В ERPNext под администратором найди `User` и создай активного пользователя, который будет согласующим.
 2. Найди `Employee` и заведи сотрудника, которому нужен доступ. Если он также будет заявителем, свяжи его запись `Employee` с отдельной учётной записью через `User ID` и назначь этой учётной записи роль `Access Flow Requester`.
 3. Найди `Access Service`, создай сервис, например Jira, и выбери согласующего в поле `Approver`.
-4. Найди `Access Request`, нажми **New**, выбери сотрудника, добавь Jira в таблицу `Services` и введи срок в днях. После сохранения проверь `Pending` и автоматически выбранного согласующего. Если у выбранных сервисов разные ответственные, отправь отдельные заявки.
+4. Найди `Access Request`, нажми **New**, выбери сотрудника, добавь Jira в таблицу `Services` и выбери срок в поле `Access Duration`. Укажи число дней, дату и время окончания либо выбери доступ до ручного отключения. После сохранения проверь `Pending` и автоматически выбранного согласующего. Если у выбранных сервисов разные ответственные, отправь отдельные заявки.
 
 ### Язык интерфейса и администратор
 
@@ -59,9 +59,28 @@ make smoke
 
 ## Настройка слоя PROD
 
-1. Выполни `make STAGE=prod env`. Открой `docker/.env.prod`, задай публичный HTTPS-адрес Activepieces в `AP_FRONTEND_URL` и при необходимости выбери порты для прокси.
-2. Настрой HTTPS-прокси на хосте Ubuntu 22.04. Проксируй ERPNext на `127.0.0.1:8080`, Activepieces на `127.0.0.1:8081`. Передавай исходные `Host`, `X-Forwarded-Proto` и поддержи WebSocket. Публичный адрес понадобится для Telegram updates.
-3. Выполни `make STAGE=prod config`, затем `make STAGE=prod init` и `make STAGE=prod smoke`. Smoke проверяет локальные адреса контейнеров и прокси-целей. Публичный HTTPS, импорт flow и подключение Telegram проверяются на стенде.
+После [первого запуска PROD](../README.md#развёртывание-prod-на-ubuntu-2204) настрой HTTPS на хосте. Например, установи Caddy по инструкции для Ubuntu, замени оба имени в примере на свои и добавь блоки в `/etc/caddy/Caddyfile`. Убедись, что DNS указывает на ВМ и входящие TCP-порты 80 и 443 доступны. [Установка Caddy](https://caddyserver.com/docs/install#debian-ubuntu-raspbian) · [Автоматическая настройка HTTPS](https://caddyserver.com/docs/automatic-https)
+
+```caddyfile
+erp.example.com {
+    reverse_proxy 127.0.0.1:8080
+}
+
+flows.example.com {
+    reverse_proxy 127.0.0.1:8081
+}
+```
+
+Caddy сохраняет исходный `Host`, добавляет `X-Forwarded-Proto` и проксирует WebSocket. При изменении `ERPNEXT_PORT` или `ACTIVEPIECES_PORT` в `docker/.env.prod` обнови соответствующий порт в Caddyfile. [Документация reverse_proxy](https://caddyserver.com/docs/caddyfile/directives/reverse_proxy)
+
+```sh
+sudo caddy validate --config /etc/caddy/Caddyfile --adapter caddyfile
+sudo systemctl reload caddy
+curl -fsS https://erp.example.com/api/method/ping
+curl -fsS https://flows.example.com/api/v1/health
+```
+
+ERPNext должен вернуть `pong`, Activepieces — успешный HTTP-ответ. Это проверяет DNS, TLS и маршрутизацию до приложений. `make STAGE=prod smoke` проверяет стек с самой ВМ, включая Mock Server внутри Compose. Адрес Activepieces должен совпадать с `AP_FRONTEND_URL`. При смене адреса обнови настройки и повторно зарегистрируй уже настроенный Telegram-вебхук. [Activepieces Docker Compose](https://www.activepieces.com/docs/install/options/docker-compose)
 
 ## Повседневные команды
 

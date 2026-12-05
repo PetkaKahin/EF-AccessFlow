@@ -11,6 +11,29 @@ make smoke
 
 При первом запуске `make init` создаёт локальный `.env` с паролями и ключами. Команды для слоёв `base`, `dev` и `prod` описаны в [документации Docker](docs/docker.md).
 
+## Развёртывание PROD на Ubuntu 22.04
+
+1. Установи Docker Engine с плагинами Compose и Buildx, а также `git`, `make`, `openssl` и `curl`. Проверь доступ к Docker командами `docker info` и `docker compose version`. Нужен Compose 2.20.3 или новее. [Установка Docker на Ubuntu](https://docs.docker.com/engine/install/ubuntu/)
+2. Клонируй репозиторий и создай настройки PROD.
+
+   ```sh
+   git clone --branch master https://github.com/PetkaKahin/EF-AccessFlow.git
+   cd EF-AccessFlow
+   make STAGE=prod env
+   ```
+
+3. Направь два DNS-имени на публичный IP ВМ, например `erp.example.com` для ERPNext и `flows.example.com` для Activepieces. В `docker/.env.prod` задай `AP_FRONTEND_URL=https://flows.example.com` со своим именем. Для чистого стенда используй сгенерированные ключи и пароли.
+4. Запусти стек.
+
+   ```sh
+   make STAGE=prod config
+   make STAGE=prod init
+   make STAGE=prod smoke
+   ```
+
+5. Настрой HTTPS-прокси на ВМ. Готовый пример для Caddy и команды проверки есть в [настройке слоя PROD](docs/docker.md#настройка-слоя-prod).
+6. Открой ERPNext по HTTPS и войди как `Administrator` с паролем из `ERPNEXT_ADMIN_PASSWORD` в `docker/.env.prod`. В Activepieces создай первую учётную запись. Для настройки с нуля следуй шагам [создания первой заявки](docs/docker.md#первая-заявка) и [демонстрации доставки](docs/activepieces-demo.md).
+
 ## Сервисы и учётные записи
 
 | Сервис       | Адрес в DEV                                                      | Логин и данные для входа                                                                                           |
@@ -25,6 +48,6 @@ make smoke
 
 В ERPNext русский доступен в **System Settings → Language**. Настройки языка сайта, отдельного пользователя и Activepieces описаны в [документации Docker](docs/docker.md#язык-интерфейса-и-администратор).
 
-Тестовые данные для вебхуков GitLab и Jira находятся в [образце доставки](tests/activepieces/delivery.example.json). Учётные записи заявителя и согласующего, записи сотрудников и привязка Telegram появятся при установке `access_flow` и подготовке демонстрационного стенда. [Ручная настройка и проверка flow](docs/activepieces-demo.md)
+Тестовые данные для вебхуков GitLab и Jira находятся в [образце доставки](tests/activepieces/delivery.example.json). После установки `access_flow` учётные записи заявителя и согласующего, сотрудников и сервисы можно создать в ERPNext. Интеграция Telegram находится в разработке. [Ручная настройка и проверка flow](docs/activepieces-demo.md)
 
 [Карта документации](docs/README.md)

@@ -1,14 +1,14 @@
+from datetime import datetime
+from zoneinfo import ZoneInfo
+
 import frappe
 from frappe import _
 from frappe.model.document import Document
-from frappe.utils import cint
+from frappe.utils import cint, get_datetime, get_system_timezone, now_datetime
 
 
 class AccessRequest(Document):
     def before_insert(self):
-        if cint(self.duration_days) < 1:
-            frappe.throw(_("Access duration must be at least one day."))
-
         services = [row.service for row in self.services]
         if not services or len(set(services)) != len(services):
             frappe.throw(_("Select one or more services without duplicates."))
@@ -35,3 +35,36 @@ class AccessRequest(Document):
         previous = self.get_doc_before_save()
         if previous and (self.status != previous.status or self.approver != previous.approver):
             frappe.throw(_("The request status and approver are assigned by Access Flow."))
+
+        duration_fields = ("duration_type", "duration_days", "access_until")
+        if not previous or any(self.get(field) != previous.get(field) for field in duration_fields):
+            self.validate_duration()
+
+    def validate_duration(self):
+        self.duration_type = self.duration_type or "Days"
+
+        if self.duration_type == "Days":
+            if cint(self.duration_days) < 1:
+                frappe.throw(_("Access duration must be at least one day."))
+            self.access_until = None
+        elif self.duration_type == "Until Date and Time":
+            try:
+                access_until = get_datetime(self.access_until) if self.access_until else None
+            except (TypeError, ValueError, OverflowError):
+                access_until = None
+            if isinstance(access_until, datetime) and access_until.tzinfo is not None:
+                access_until = access_until.astimezone(ZoneInfo(get_system_timezone())).replace(tzinfo=None)
+            if not isinstance(access_until, datetime) or access_until <= now_datetime():
+                frappe.throw(_("Choose an access end date and time in the future."))
+            self.access_until = access_until
+            self.duration_days = 0
+        elif self.duration_type == "Until Manually Revoked":
+            self.duration_days = 0
+            self.access_until = None
+        else:
+            frappe.throw(_("Choose a supported access duration."))
+
+
+def has_permission(doc, ptype=None, **kwargs):
+    # Desk requires write permission to show inputs on a new document.
+    return ptype != "write" or doc.is_new()

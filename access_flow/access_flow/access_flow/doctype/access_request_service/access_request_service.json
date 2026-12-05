@@ -15,5 +15,6 @@
       "in_list_view": 1
     }
   ],
-  "istable": 1
+  "istable": 1,
+  "editable_grid": 1
 }
