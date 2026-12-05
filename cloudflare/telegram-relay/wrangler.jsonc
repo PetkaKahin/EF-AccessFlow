@@ -1,0 +1,7 @@
+{
+  "name": "accessflow-telegram-relay",
+  "main": "worker.mjs",
+  "compatibility_date": "2025-06-01",
+  "compatibility_flags": ["nodejs_compat"],
+  "workers_dev": true
+}

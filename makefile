@@ -11,7 +11,7 @@ endif
 COMPOSE := ACCESSFLOW_STAGE="$(STAGE)" docker compose --env-file "$(ENV_FILE)"
 
 .DEFAULT_GOAL := help
-.PHONY: help env init config up ps logs down smoke test-delivery telegram-webhook
+.PHONY: help env init config up ps logs down smoke test-delivery telegram-check telegram-webhook
 
 help:
 	@printf '%s\n' 'make init          Create local settings and start the stack' \
@@ -20,6 +20,7 @@ help:
 		'make ps / logs     Inspect services (optionally SERVICE=activepieces)' \
 		'make down          Stop the stack and preserve volumes' \
 		'make test-delivery Run the Activepieces delivery tests (DEV)' \
+		'make telegram-check Verify the configured Telegram route without changing the webhook' \
 		'make telegram-webhook Register the configured Telegram webhook' \
 		'STAGE=prod         Select production configuration'
 
@@ -45,6 +46,9 @@ down:
 
 telegram-webhook:
 	$(COMPOSE) run --rm --no-deps telegram-webhook
+
+telegram-check:
+	$(COMPOSE) run --rm --no-deps telegram-webhook --check
 
 smoke:
 	@set -eu; \

@@ -42,6 +42,24 @@ ERPNext проверяет личный чат, текущую привязку,
 6. Выполни `make STAGE=prod up`, чтобы ERPNext получил обновлённое окружение, и `make STAGE=prod telegram-webhook`. Вторая команда проверяет имя бота и регистрирует HTTPS-вебхук для событий `message` и `callback_query`. Токен передаётся только контейнеру регистрации. [Telegram setWebhook](https://core.telegram.org/bots/api#setwebhook)
 7. Выдай тестовому согласующему ссылку в ERPNext. Открой её в Telegram, затем создай две заявки от другого пользователя. Согласуй одну, отклони другую и проверь статус и запись в истории ERPNext. [Сценарии приёмки](testing.md)
 
+## Исходящие запросы через Cloudflare Worker
+
+Если ВМ не может подключиться к `api.telegram.org:443`, исходящие запросы можно отправлять через HTTPS-реле. Activepieces и команда регистрации обращаются к Worker, а он вызывает Telegram Bot API. Telegram продолжает отправлять входящие события на опубликованный `telegram_update_handler` через текущий публичный HTTPS-адрес. [Workers Fetch](https://developers.cloudflare.com/workers/runtime-apis/fetch/) · [Telegram Bot API](https://core.telegram.org/bots/api)
+
+1. Разверни [Worker](../cloudflare/telegram-relay/worker.mjs) из каталога `cloudflare/telegram-relay` командой `npx wrangler deploy`. Затем добавь три переменные типа **Secret** в настройках Worker или через `npx wrangler secret put ИМЯ`. [Cloudflare Worker Secrets](https://developers.cloudflare.com/workers/configuration/secrets/)
+
+   | Секрет Worker | Значение |
+   | --- | --- |
+   | `TELEGRAM_BOT_TOKEN` | Токен BotFather |
+   | `TELEGRAM_RELAY_SECRET` | Первый результат `openssl rand -hex 32`. Используется в действиях Activepieces |
+   | `TELEGRAM_RELAY_ADMIN_SECRET` | Второй результат `openssl rand -hex 32`. Используется для проверки бота и регистрации вебхука |
+
+2. На ВМ добавь `TELEGRAM_RELAY_URL=https://<worker>.<account>.workers.dev` и `TELEGRAM_RELAY_ADMIN_SECRET` в `docker/.env.prod`. Укажи `TELEGRAM_BOT_USERNAME` со своим ботом. При включённом реле токен бота хранится в Worker. Выполни `make STAGE=prod telegram-check`. Сообщение `Telegram reachable for @имя.` подтверждает оба участка маршрута. Команда выполняет только `getMe`.
+3. Сгенерируй два файла для импорта командой `node activepieces/export-telegram-relay.mjs ./flows-relay.local`. Импортируй файлы с окончанием `.relay.json` в Activepieces. Настрой секреты вебхуков и авторизацию ERPNext по [инструкции выше](#настройка-бота-на-стенде). Действия **Telegram relay** используют HTTP с Bearer Token. В каждом действии замени `https://replace-me.invalid` на HTTPS-адрес Worker, сохрани путь метода из шаблона и вставь значение `TELEGRAM_RELAY_SECRET` в поле **Token**. В обработчике сохрани выражение, которое берёт имя метода из элемента цикла.
+4. Опубликуй оба flow. Если импорты создали новые flow, обнови `TELEGRAM_UPDATES_URL` и `TELEGRAM_DELIVERY_URL` в `docker/.env.prod`, чтобы они указывали на опубликованные сценарии. Примени окружение ERPNext командой `make STAGE=prod up` и выполни `make STAGE=prod telegram-webhook`. Проверь привязку и обе ветки решения.
+
+Worker пропускает только методы отправки сообщений, ответа на кнопку, удаления клавиатуры и регистрации вебхука. Запросы к `/health` проверяют доступ до Worker, команда `telegram-check` проверяет ещё и обращение к Telegram. Секреты и адрес Worker в репозиторий не входят.
+
 ## Демонстрационные вебхуки для внешних сервисов
 
 После первого зафиксированного `Approved` сервисы из заявки получают демонстрационные вебхуки. В DEV и на демонстрационном стенде адресатом выступает Mock Server, который имитирует, например, GitLab и Jira. В тесте задаём ожидания по HTTP-методу, получателю и согласованным полям запроса, затем проверяем число и содержание полученных запросов. Используем синтетические данные. [Mock Server](https://www.mock-server.com/mock_server/creating_expectations.html)

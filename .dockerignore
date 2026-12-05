@@ -3,6 +3,9 @@
 .env.*
 **/.env
 **/.env.*
+**/.dev.vars
+**/.dev.vars.*
+**/.wrangler
 **/*.local
 **/*.log
 **/__pycache__
