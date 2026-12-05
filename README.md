@@ -17,7 +17,7 @@ make smoke
 2. Клонируй репозиторий и создай настройки PROD.
 
    ```sh
-   git clone --branch master https://github.com/PetkaKahin/EF-AccessFlow.git
+   git clone --branch main https://github.com/PetkaKahin/EF-AccessFlow.git
    cd EF-AccessFlow
    make STAGE=prod env
    ```
