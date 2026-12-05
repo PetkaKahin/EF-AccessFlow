@@ -3,7 +3,13 @@ app_title = "Access Flow"
 app_publisher = "AccessFlow"
 app_description = "Access request workflow for ERPNext"
 
-fixtures = [{"dt": "Role", "filters": [["name", "=", "Access Flow Requester"]]}]
+fixtures = [
+    {"dt": "Role", "filters": [["name", "in", ["Access Flow Requester", "Access Flow Integration"]]]},
+]
+
+doctype_js = {"User": "public/js/user.js"}
+
+scheduler_events = {"all": ["access_flow.telegram_delivery.queue_pending_notifications"]}
 
 has_permission = {
     "Access Request": "access_flow.access_flow.doctype.access_request.access_request.has_permission",

@@ -4,3 +4,18 @@ Until Date and Time,До даты и времени,Access Request
 Until Manually Revoked,До ручного отключения,Access Request
 Duration (Days),Количество дней
 Access Until,Дата и время окончания
+Issue Telegram Link,Выдать ссылку Telegram
+One-time Telegram Link,Одноразовая ссылка Telegram
+Send this link privately to the selected user. It expires in 15 minutes.,Отправьте ссылку выбранному пользователю лично. Она действует 15 минут.
+Revoke Telegram Link,Отключить Telegram
+Disconnect Telegram and invalidate any unused link for this user?,Отключить Telegram и аннулировать неиспользованную ссылку пользователя?
+Telegram link revoked.,Telegram отключён.
+Configure the Telegram bot username first.,Сначала задайте имя Telegram-бота в файле окружения.
+Invalid Telegram webhook secret.,Неверный секрет вебхука Telegram.
+The approver and decision are assigned by Access Flow.,Согласующего и решение записывает Access Flow.
+Telegram decision {0} by {1}.,Решение в Telegram {0} принял пользователь {1}.
+Decided By,Автор решения
+Decided At,Время решения
+Telegram Notification,Уведомление Telegram
+Retrying,Ожидает повторной отправки,Access Request
+Sent,Отправлено,Access Request

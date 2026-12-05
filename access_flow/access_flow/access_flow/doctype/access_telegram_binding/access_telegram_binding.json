@@ -1,0 +1,15 @@
+{
+  "doctype": "DocType",
+  "name": "Access Telegram Binding",
+  "module": "Access Flow",
+  "autoname": "field:erpnext_user",
+  "field_order": ["erpnext_user", "telegram_id", "revision", "invite_hash", "invite_expires_at"],
+  "fields": [
+    {"fieldname": "erpnext_user", "label": "User", "fieldtype": "Link", "options": "User", "reqd": 1, "read_only": 1},
+    {"fieldname": "telegram_id", "label": "Telegram ID", "fieldtype": "Data", "read_only": 1, "unique": 1},
+    {"fieldname": "revision", "label": "Binding Revision", "fieldtype": "Data", "hidden": 1, "permlevel": 1},
+    {"fieldname": "invite_hash", "label": "Invite Hash", "fieldtype": "Data", "read_only": 1, "permlevel": 1, "search_index": 1},
+    {"fieldname": "invite_expires_at", "label": "Invite Expires At", "fieldtype": "Datetime", "read_only": 1}
+  ],
+  "permissions": [{"role": "System Manager", "read": 1}]
+}

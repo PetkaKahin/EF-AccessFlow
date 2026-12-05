@@ -5,5 +5,12 @@
     "role_name": "Access Flow Requester",
     "desk_access": 1,
     "is_custom": 0
+  },
+  {
+    "doctype": "Role",
+    "name": "Access Flow Integration",
+    "role_name": "Access Flow Integration",
+    "desk_access": 0,
+    "is_custom": 0
   }
 ]

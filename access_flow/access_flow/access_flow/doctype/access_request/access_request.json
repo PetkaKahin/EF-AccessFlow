@@ -9,7 +9,14 @@
     "duration_days",
     "access_until",
     "approver",
-    "status"
+    "status",
+    "decision_by",
+    "decision_at",
+    "telegram_delivery_state",
+    "telegram_retry_at",
+    "telegram_notified_for",
+    "telegram_action_binding",
+    "telegram_action_token"
   ],
   "fields": [
     {
@@ -65,6 +72,55 @@
       "default": "Pending",
       "read_only": 1,
       "in_list_view": 1
+    },
+    {
+      "fieldname": "decision_by",
+      "label": "Decided By",
+      "fieldtype": "Link",
+      "options": "User",
+      "read_only": 1
+    },
+    {
+      "fieldname": "decision_at",
+      "label": "Decided At",
+      "fieldtype": "Datetime",
+      "read_only": 1
+    },
+    {
+      "fieldname": "telegram_delivery_state",
+      "label": "Telegram Notification",
+      "fieldtype": "Select",
+      "options": "\nSent\nRetrying",
+      "read_only": 1,
+      "permlevel": 1
+    },
+    {
+      "fieldname": "telegram_retry_at",
+      "label": "Telegram Retry At",
+      "fieldtype": "Datetime",
+      "hidden": 1,
+      "permlevel": 2
+    },
+    {
+      "fieldname": "telegram_notified_for",
+      "label": "Notified Telegram Account",
+      "fieldtype": "Data",
+      "hidden": 1,
+      "permlevel": 2
+    },
+    {
+      "fieldname": "telegram_action_binding",
+      "label": "Telegram Action Binding",
+      "fieldtype": "Data",
+      "hidden": 1,
+      "permlevel": 2
+    },
+    {
+      "fieldname": "telegram_action_token",
+      "label": "Telegram Action Token",
+      "fieldtype": "Data",
+      "hidden": 1,
+      "permlevel": 2
     }
   ],
   "autoname": "format:AR-{#####}",
@@ -75,6 +131,11 @@
       "read": 1,
       "create": 1,
       "write": 1
+    },
+    {
+      "role": "System Manager",
+      "read": 1,
+      "permlevel": 1
     },
     {
       "role": "Access Flow Requester",

@@ -8,4 +8,4 @@ version = "0.1.0"
 description = "Access request workflow for ERPNext"
 
 [tool.setuptools.package-data]
-access_flow = ["modules.txt", "fixtures/*.json", "translations/*.csv", "access_flow/doctype/*/*.json"]
+access_flow = ["modules.txt", "fixtures/*.json", "translations/*.csv", "public/js/*.js", "access_flow/doctype/*/*.json"]

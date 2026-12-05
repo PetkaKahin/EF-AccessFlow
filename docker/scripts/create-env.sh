@@ -16,7 +16,7 @@ while IFS= read -r line; do
             secret=$(openssl rand -hex 16)
             printf '%s%s\n' "$line" "$secret"
             ;;
-        ERPNEXT_DB_ROOT_PASSWORD=|ERPNEXT_ADMIN_PASSWORD=|AP_POSTGRES_PASSWORD=|AP_JWT_SECRET=)
+        ERPNEXT_DB_ROOT_PASSWORD=|ERPNEXT_ADMIN_PASSWORD=|AP_POSTGRES_PASSWORD=|AP_JWT_SECRET=|TELEGRAM_WEBHOOK_SECRET=|TELEGRAM_DELIVERY_SECRET=)
             secret=$(openssl rand -hex 32)
             printf '%s%s\n' "$line" "$secret"
             ;;

@@ -82,6 +82,38 @@ curl -fsS https://flows.example.com/api/v1/health
 
 ERPNext должен вернуть `pong`, Activepieces — успешный HTTP-ответ. Это проверяет DNS, TLS и маршрутизацию до приложений. `make STAGE=prod smoke` проверяет стек с самой ВМ, включая Mock Server внутри Compose. Адрес Activepieces должен совпадать с `AP_FRONTEND_URL`. При смене адреса обнови настройки и повторно зарегистрируй уже настроенный Telegram-вебхук. [Activepieces Docker Compose](https://www.activepieces.com/docs/install/options/docker-compose)
 
+### Внешний Caddy и nginx на ВМ
+
+Если TLS завершает внешний Caddy, в блоках ERPNext и Activepieces на nginx добавь `listen <внутренний-IP-ВМ>:8080;` и `listen <внутренний-IP-ВМ>:8081;` соответственно. Укажи в `proxy_pass` адреса Compose `http://127.0.0.1:8080` и `http://127.0.0.1:8081`. При использовании одних и тех же портов указывай в `listen` конкретный адрес интерфейса ВМ, поскольку на loopback эти порты уже заняты Docker. Разреши входящие соединения к этим портам с адреса, с которого ВМ получает запросы Caddy.
+
+Настрой в Caddy отдельный публичный адрес для каждого приложения и укажи для него соответствующий HTTP-адрес ВМ. В nginx сохрани исходный `Host`, передай `X-Forwarded-Proto: https` для входов, обслуживающих HTTPS через Caddy, и проксируй WebSocket с заголовками `Upgrade` и `Connection`. [Caddy reverse_proxy](https://caddyserver.com/docs/caddyfile/directives/reverse_proxy) · [Проксирование WebSocket в nginx](https://nginx.org/en/docs/http/websocket.html)
+
+После `sudo nginx -t` и `sudo systemctl reload nginx` проверь оба входа со стороны Caddy. Подставь внутренний IP ВМ и публичные имена приложений.
+
+```sh
+curl -fsS --max-time 10 -H 'Host: erp.example.com' http://192.0.2.10:8080/api/method/ping
+curl -fsS --max-time 10 -H 'Host: flows.example.com' http://192.0.2.10:8081/api/v1/health
+```
+
+Ожидаются HTTP 200 и ответы `{"message":"pong"}` и `{"status":"Healthy"}`. Затем повтори оба запроса по публичным HTTPS-адресам, чтобы проверить маршруты через Caddy.
+
+### ERPNext и Activepieces на одном домене
+
+Если внешний Caddy уже отправляет запросы общего HTTPS-домена в nginx на ВМ, маршрутизацию можно настроить в этом nginx. ERPNext доступен на корне, а `/ERPNext/` перенаправляет на корень. Activepieces работает под `/Activepieces/`, включая API и вебхуки.
+
+1. Установи [конфигурацию маршрутов](../docker/nginx/shared-domain.conf) командой `sudo install -m 0644 docker/nginx/shared-domain.conf /etc/nginx/snippets/ef-accessflow-shared-domain.conf`. Добавь `include /etc/nginx/snippets/ef-accessflow-shared-domain.conf;` в блок `server`, который принимает запросы от Caddy и проксирует корень на ERPNext. Конфигурация использует стандартные loopback-порты из `compose.prod.yml` и модуль nginx `ngx_http_sub_module`.
+2. Выполни `sudo nginx -t` и `sudo systemctl reload nginx`.
+3. В `docker/.env.prod` задай `AP_FRONTEND_URL=https://access.example.com/Activepieces` со своим доменом. Примени настройку командой `ACCESSFLOW_STAGE=prod docker compose --env-file docker/.env.prod up -d --no-deps --wait activepieces`. Скопируй новый URL из опубликованного flow при повторной регистрации существующего Telegram-вебхука.
+
+Проверь ответы через публичный домен.
+
+```sh
+curl -fsSL --max-time 10 https://access.example.com/ERPNext/api/method/ping
+curl -fsS --max-time 10 https://access.example.com/Activepieces/api/v1/health
+```
+
+Открой оба приложения в браузере. Для Activepieces проверь, что форма входа или первичной регистрации загружается, переходы и фоновые запросы сохраняют префикс `/Activepieces/`, редактор подключается к `/Activepieces/api/socket.io/`, а опубликованный flow показывает URL вебхука под `/Activepieces/api/v1/webhooks/`. Подстановки путей в интерфейсе рассчитаны на сборку `0.94.0-hotfix.1`. При обновлении образа сверь подстановки с новой сборкой и повтори браузерную проверку.
+
 ## Повседневные команды
 
 | Команда | Назначение |
@@ -91,6 +123,7 @@ ERPNext должен вернуть `pong`, Activepieces — успешный HT
 | `make logs SERVICE=erpnext-init` | Проверить завершение первичной установки. |
 | `make logs SERVICE=activepieces` | Посмотреть запуск, миграции и ошибки Activepieces. |
 | `make smoke` | Проверить Frappe ping, здоровье API Activepieces и Mock Server. |
+| `make STAGE=prod telegram-webhook` | Зарегистрировать [настроенный вебхук Telegram](integrations.md#настройка-бота-на-стенде) из `docker/.env.prod`. |
 | `make test-delivery` | Проверить опубликованный тестовый flow с параметрами из [инструкции](activepieces-demo.md#запуск-тестов). |
 | `make down` | Остановить контейнеры с сохранением томов. |
 
@@ -102,4 +135,12 @@ ERPNext должен вернуть `pong`, Activepieces — успешный HT
 
 Для копии ERPNext используй `docker compose exec erpnext-backend bench --site accessflow.localhost backup --with-files`, затем скопируй полученные файлы за пределы Compose. Для копии PostgreSQL используй `docker compose exec -T activepieces-db pg_dump -U activepieces -Fc activepieces` с перенаправлением в файл вне проекта. Восстановление проверяй в отдельном проекте Compose с соответствующим ключом шифрования Activepieces. [Bench Backup](https://docs.frappe.io/framework/user/en/bench/reference/backup) · [pg_dump](https://www.postgresql.org/docs/16/app-pgdump.html)
 
-Обновляй образы после создания резервной копии и сверки инструкции версии. Миграция ERPNext запускается через `docker compose exec erpnext-backend bench --site accessflow.localhost migrate`. `ERPNEXT_IMAGE` задаёт базовый образ ERPNext, поверх которого собирается образ с приложением `access_flow`. [Bench Migrate](https://docs.frappe.io/framework/user/en/bench/reference/migrate) · [Сборка образа с приложениями](https://frappe.github.io/frappe_docker/02-setup/02-build-setup.html)
+Обновляй образы после создания резервной копии и сверки инструкции версии. Для действующего PROD-стенда после обновления репозитория запусти сборку и миграцию из корня проекта.
+
+```sh
+make STAGE=prod up
+ACCESSFLOW_STAGE=prod docker compose --env-file docker/.env.prod exec -T erpnext-backend bench --site accessflow.localhost migrate
+make STAGE=prod smoke
+```
+
+`ERPNEXT_IMAGE` задаёт базовый образ ERPNext, поверх которого собирается образ с приложением `access_flow`. Если изменилось имя сайта, подставь значение `ERPNEXT_SITE` в команду миграции. [Bench Migrate](https://docs.frappe.io/framework/user/en/bench/reference/migrate) · [Сборка образа с приложениями](https://frappe.github.io/frappe_docker/02-setup/02-build-setup.html)

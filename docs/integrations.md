@@ -1,16 +1,46 @@
 # Интеграции и вебхуки
 
+## Привязка Telegram
+
+1. Администратор открывает карточку пользователя ERPNext и выбирает **Telegram → Выдать ссылку Telegram**. Ссылка действует 15 минут. Администратор отправляет её согласующему лично.
+2. Согласующий открывает ссылку и нажимает **Запустить** в личном чате бота. ERPNext связывает Telegram ID отправителя с выбранной администратором учётной записью и погашает ссылку. Один Telegram ID может быть связан с одной учётной записью ERPNext.
+3. Для перепривязки администратор выдаёт новую ссылку. Предыдущая неиспользованная ссылка сразу истекает. Старый аккаунт сохраняет привязку до подтверждения новой ссылки или до действия **Отключить Telegram**. После смены аккаунта кнопки старого сообщения теряют силу, а ожидающие заявки отправляются на новый аккаунт.
+
+Доступ к действиям карточки и обоим серверным методам проверяется по роли `System Manager`. ERPNext хранит хеш одноразового кода и срок действия. Механизм передачи ссылки и команда `/start` используют [deep links Telegram](https://core.telegram.org/bots/features#deep-linking).
+
 ## Уведомление о новой заявке
 
-После сохранения `Pending` ERPNext инициирует вебхук в Activepieces. Предложенное в ТЗ имя flow — `access_request_notification`. Пример данных в ТЗ содержит ID заявки, сотрудника, список сервисов и срок. За актуальным назначенным согласующим и его привязкой сценарий обращается к данным ERPNext по правилам будущего контракта. Повторную доставку обрабатываем безопасно. [ТЗ](TZ.md)
+После фиксации `Pending` рабочий процесс ERPNext вызывает синхронный вебхук `access_request_notification`. ERPNext определяет текущего согласующего и отправляет Activepieces адресата, текст и две кнопки. Пока у согласующего нет привязки, заявка ждёт отправки. Подтверждение привязки ставит ожидающие заявки в очередь.
+
+Очередь восстанавливается по данным заявок при периодическом обходе Frappe Scheduler. Отправка получает срок повторной попытки в две минуты. Успех фиксируется после ответа вебхука `{"sent":true}`. При сбое статус уведомления остаётся `Retrying`. Если Telegram принял сообщение, а ответ потерялся, согласующий может получить повтор. Обе копии содержат один и тот же идентификатор действия, а ERPNext фиксирует только первое допустимое решение.
 
 ## Решение из Telegram
 
-Предложенный flow `telegram_update_handler` обрабатывает `callback_query`. Поле `from.id` берётся из подлинного Telegram update. Данные кнопки позволяют связать действие с заявкой и выбранным решением, а личность подтверждается через привязку в ERPNext. Учетная запись интеграции аутентифицирует вызов, ERPNext проверяет полномочия инициатора и допустимость перехода. [Telegram Bot API](https://core.telegram.org/bots/api#callbackquery) · [ТЗ](TZ.md)
+Flow `telegram_update_handler` передаёт `message` и `callback_query` в ERPNext. Доступ к методу `access_flow.telegram.apply_update` требует API-токен учётной записи с ролью `Access Flow Integration` и совпадение заголовка `X-Telegram-Bot-Api-Secret-Token`. Личность берётся из `from.id`, а действие и ID заявки — из данных кнопки. [Telegram Bot API](https://core.telegram.org/bots/api#callbackquery)
 
-Проверяем, как выбранный триггер Activepieces принимает и аутентифицирует Telegram updates. Для собственной регистрации Telegram webhook доступен `secret_token` и заголовок `X-Telegram-Bot-Api-Secret-Token`. Конкретный способ зависит от выбранного триггера и версии. [Telegram Bot API](https://core.telegram.org/bots/api#setwebhook)
+ERPNext проверяет личный чат, текущую привязку, токен кнопки, назначенного согласующего и статус. Статус, автор, время и запись в истории фиксируются в одной транзакции. Блокировки строки привязки и заявки сериализуют смену аккаунта и конкурентные решения.
 
-Flow сообщает о результате после ответа ERPNext. После успешного решения кнопки обработанного сообщения отключаются. Отдельно проверяем ошибку обновления сообщения после зафиксированного решения и повторное нажатие в оставшемся доступным сообщении. [Telegram Bot API](https://core.telegram.org/bots/api#editmessagereplymarkup)
+После подтверждения ERPNext Activepieces отправляет ответ и убирает кнопки из обработанного сообщения. Если Telegram отклонил обновление сообщения, уже зафиксированное решение сохраняется. [Telegram Bot API](https://core.telegram.org/bots/api#editmessagereplymarkup)
+
+## Настройка бота на стенде
+
+1. После обновления репозитория собери контейнеры ERPNext с приложением и выполни миграцию сайта. Проверь, что Frappe Scheduler запущен. [Миграция и данные](docker.md#обновления-и-данные)
+2. Создай отдельного пользователя ERPNext с ролью `Access Flow Integration` и выпусти для него API Key и API Secret. Этой роли достаточно для вызова обработчика Telegram.
+3. Заполни параметры Telegram в `.env` для DEV или `docker/.env.prod` для PROD. При обновлении существующего окружения добавь недостающие переменные из `env.example`. `make env` генерирует секреты для нового файла. Для существующего файла сгенерируй два значения отдельно командой `openssl rand -hex 32`.
+
+   | Ключ | Значение |
+   | --- | --- |
+   | `TELEGRAM_BOT_USERNAME` | Имя бота без `@` |
+   | `TELEGRAM_BOT_TOKEN` | Токен BotFather для регистрации вебхука и подключения Telegram Bot в Activepieces |
+   | `TELEGRAM_WEBHOOK_SECRET` | Секрет заголовка входящего вебхука Telegram |
+   | `TELEGRAM_DELIVERY_SECRET` | Секрет заголовка вебхука доставки из ERPNext |
+   | `TELEGRAM_UPDATES_URL` | Публичный HTTPS-адрес `telegram_update_handler` с окончанием `/sync`. На общем домене путь начинается с `/Activepieces/api/v1/webhooks/` |
+   | `TELEGRAM_DELIVERY_URL` | Внутренний URL `http://activepieces/api/v1/webhooks/<flow-id>/sync` для `access_request_notification` |
+
+4. В Activepieces импортируй [уведомление](../activepieces/access_request_notification.json) и [обработчик Telegram](../activepieces/telegram_update_handler.json). Экспорты проверены на Activepieces `0.94.0-hotfix.1` с Webhook `0.1.45`, Telegram Bot `0.9.4`, HTTP `0.13.5`. Создай одно подключение **Telegram Bot** со значением `TELEGRAM_BOT_TOKEN` и выбери его в обоих сценариях. В шаге **Validate update in ERPNext** укажи заголовок `Authorization` формата `token API_KEY:API_SECRET`.
+5. Укажи `TELEGRAM_DELIVERY_SECRET` в триггере `access_request_notification`, а `TELEGRAM_WEBHOOK_SECRET` — в триггере `telegram_update_handler`. Опубликуй оба flow и подставь их URL в `TELEGRAM_DELIVERY_URL` и `TELEGRAM_UPDATES_URL`. Используй выделенный проект Activepieces с доступом операторов интеграции. Сохранённые в настройках потока HTTP-заголовки и секреты вебхуков могут попасть в экспорт.
+6. Выполни `make STAGE=prod up`, чтобы ERPNext получил обновлённое окружение, и `make STAGE=prod telegram-webhook`. Вторая команда проверяет имя бота и регистрирует HTTPS-вебхук для событий `message` и `callback_query`. Токен передаётся только контейнеру регистрации. [Telegram setWebhook](https://core.telegram.org/bots/api#setwebhook)
+7. Выдай тестовому согласующему ссылку в ERPNext. Открой её в Telegram, затем создай две заявки от другого пользователя. Согласуй одну, отклони другую и проверь статус и запись в истории ERPNext. [Сценарии приёмки](testing.md)
 
 ## Демонстрационные вебхуки для внешних сервисов
 

@@ -1,0 +1,94 @@
+{
+  "name": "access_request_notification",
+  "type": "CUSTOM",
+  "summary": "Send an AccessFlow approval notification to Telegram.",
+  "description": "Send an AccessFlow approval notification to Telegram.",
+  "tags": [],
+  "blogUrl": null,
+  "metadata": {
+    "externalId": "access_request_notification"
+  },
+  "author": "AccessFlow",
+  "categories": [],
+  "pieces": [
+    "@activepieces/piece-webhook",
+    "@activepieces/piece-telegram-bot"
+  ],
+  "flows": [
+    {
+      "displayName": "access_request_notification",
+      "trigger": {
+        "name": "trigger",
+        "type": "PIECE_TRIGGER",
+        "displayName": "Catch Webhook",
+        "valid": false,
+        "lastUpdatedDate": "2026-12-05T00:00:00.000Z",
+        "settings": {
+          "pieceName": "@activepieces/piece-webhook",
+          "pieceVersion": "0.1.45",
+          "input": {
+            "authType": "header",
+            "authFields": {
+              "headerName": "X-AccessFlow-Delivery-Token",
+              "headerValue": ""
+            }
+          },
+          "propertySettings": {},
+          "triggerName": "catch_webhook"
+        },
+        "nextAction": {
+          "name": "send_notification",
+          "type": "PIECE",
+          "displayName": "Telegram Bot API",
+          "valid": true,
+          "lastUpdatedDate": "2026-12-05T00:00:00.000Z",
+          "settings": {
+            "pieceName": "@activepieces/piece-telegram-bot",
+            "pieceVersion": "0.9.4",
+            "input": {
+              "url": {
+                "url": "/sendMessage"
+              },
+              "method": "POST",
+              "body_type": "json",
+              "body": {
+                "data": "{{trigger['output']['body']}}"
+              },
+              "timeout": 12,
+              "followRedirects": false
+            },
+            "propertySettings": {},
+            "actionName": "custom_api_call"
+          },
+          "nextAction": {
+            "name": "respond",
+            "type": "PIECE",
+            "displayName": "Return Response",
+            "valid": true,
+            "lastUpdatedDate": "2026-12-05T00:00:00.000Z",
+            "settings": {
+              "pieceName": "@activepieces/piece-webhook",
+              "pieceVersion": "0.1.45",
+              "input": {
+                "responseType": "json",
+                "fields": {
+                  "status": 200,
+                  "body": {
+                    "sent": "{{send_notification['output']['body']['ok']}}"
+                  }
+                },
+                "respond": "stop"
+              },
+              "propertySettings": {},
+              "actionName": "return_response"
+            }
+          }
+        }
+      },
+      "valid": false,
+      "schemaVersion": "28",
+      "notes": []
+    }
+  ],
+  "status": "PUBLISHED"
+}

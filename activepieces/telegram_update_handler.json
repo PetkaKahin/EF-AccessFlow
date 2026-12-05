@@ -1,0 +1,140 @@
+{
+  "name": "telegram_update_handler",
+  "type": "CUSTOM",
+  "summary": "Validate a Telegram update in ERPNext and send its replies.",
+  "description": "Validate a Telegram update in ERPNext and send its replies.",
+  "tags": [],
+  "blogUrl": null,
+  "metadata": {
+    "externalId": "telegram_update_handler"
+  },
+  "author": "AccessFlow",
+  "categories": [],
+  "pieces": [
+    "@activepieces/piece-webhook",
+    "@activepieces/piece-http",
+    "@activepieces/piece-telegram-bot"
+  ],
+  "flows": [
+    {
+      "displayName": "telegram_update_handler",
+      "trigger": {
+        "name": "trigger",
+        "type": "PIECE_TRIGGER",
+        "displayName": "Catch Webhook",
+        "valid": false,
+        "lastUpdatedDate": "2026-12-05T00:00:00.000Z",
+        "settings": {
+          "pieceName": "@activepieces/piece-webhook",
+          "pieceVersion": "0.1.45",
+          "input": {
+            "authType": "header",
+            "authFields": {
+              "headerName": "X-Telegram-Bot-Api-Secret-Token",
+              "headerValue": ""
+            }
+          },
+          "propertySettings": {},
+          "triggerName": "catch_webhook"
+        },
+        "nextAction": {
+          "name": "apply_update",
+          "type": "PIECE",
+          "displayName": "Validate update in ERPNext",
+          "valid": true,
+          "lastUpdatedDate": "2026-12-05T00:00:00.000Z",
+          "settings": {
+            "pieceName": "@activepieces/piece-http",
+            "pieceVersion": "0.13.5",
+            "input": {
+              "url": "http://erpnext-frontend:8080/api/method/access_flow.telegram.apply_update",
+              "method": "POST",
+              "headers": {
+                "Authorization": "",
+                "X-Telegram-Bot-Api-Secret-Token": "{{trigger['output']['headers']['x-telegram-bot-api-secret-token']}}"
+              },
+              "authType": "NONE",
+              "body_type": "json",
+              "body": {
+                "data": {
+                  "update": "{{trigger['output']['body']}}"
+                }
+              },
+              "timeout": 8,
+              "followRedirects": false
+            },
+            "propertySettings": {},
+            "actionName": "send_request"
+          },
+          "nextAction": {
+            "name": "commands",
+            "type": "LOOP_ON_ITEMS",
+            "displayName": "Send Telegram replies",
+            "valid": true,
+            "lastUpdatedDate": "2026-12-05T00:00:00.000Z",
+            "settings": {
+              "items": "{{apply_update['output']['body']['message']['commands']}}"
+            },
+            "firstLoopAction": {
+              "name": "send_reply",
+              "type": "PIECE",
+              "displayName": "Telegram Bot API",
+              "valid": true,
+              "lastUpdatedDate": "2026-12-05T00:00:00.000Z",
+              "settings": {
+                "pieceName": "@activepieces/piece-telegram-bot",
+                "pieceVersion": "0.9.4",
+                "input": {
+                  "url": {
+                    "url": "/{{commands['output']['item']['method']}}"
+                  },
+                  "method": "POST",
+                  "body_type": "json",
+                  "body": {
+                    "data": "{{commands['output']['item']['body']}}"
+                  },
+                  "timeout": 12,
+                  "followRedirects": false
+                },
+                "propertySettings": {},
+                "actionName": "custom_api_call",
+                "errorHandlingOptions": {
+                  "continueOnFailure": {
+                    "value": true
+                  }
+                }
+              }
+            },
+            "nextAction": {
+              "name": "respond",
+              "type": "PIECE",
+              "displayName": "Return Response",
+              "valid": true,
+              "lastUpdatedDate": "2026-12-05T00:00:00.000Z",
+              "settings": {
+                "pieceName": "@activepieces/piece-webhook",
+                "pieceVersion": "0.1.45",
+                "input": {
+                  "responseType": "json",
+                  "fields": {
+                    "status": 200,
+                    "body": {
+                      "ok": true
+                    }
+                  },
+                  "respond": "stop"
+                },
+                "propertySettings": {},
+                "actionName": "return_response"
+              }
+            }
+          }
+        }
+      },
+      "valid": false,
+      "schemaVersion": "28",
+      "notes": []
+    }
+  ],
+  "status": "PUBLISHED"
+}

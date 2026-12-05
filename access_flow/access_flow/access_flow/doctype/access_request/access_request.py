@@ -6,6 +6,8 @@ from frappe import _
 from frappe.model.document import Document
 from frappe.utils import cint, get_datetime, get_system_timezone, now_datetime
 
+from access_flow.telegram_delivery import delivery_settings, queue_notification
+
 
 class AccessRequest(Document):
     def before_insert(self):
@@ -30,11 +32,23 @@ class AccessRequest(Document):
 
         self.approver = approver
         self.status = "Pending"
+        self.decision_by = None
+        self.decision_at = None
+        self.telegram_delivery_state = None
+        self.telegram_retry_at = None
+        self.telegram_notified_for = None
+        self.telegram_action_token = None
+        self.telegram_action_binding = None
+
+    def after_insert(self):
+        if all(delivery_settings()):
+            frappe.db.after_commit.add(lambda: queue_notification(self.name))
 
     def validate(self):
         previous = self.get_doc_before_save()
-        if previous and (self.status != previous.status or self.approver != previous.approver):
-            frappe.throw(_("The request status and approver are assigned by Access Flow."))
+        decision_fields = ("status", "approver", "decision_by", "decision_at")
+        if previous and any(self.get(field) != previous.get(field) for field in decision_fields):
+            frappe.throw(_("The approver and decision are assigned by Access Flow."))
 
         duration_fields = ("duration_type", "duration_days", "access_until")
         if not previous or any(self.get(field) != previous.get(field) for field in duration_fields):

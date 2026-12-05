@@ -22,7 +22,7 @@ make smoke
    make STAGE=prod env
    ```
 
-3. Направь два DNS-имени на публичный IP ВМ, например `erp.example.com` для ERPNext и `flows.example.com` для Activepieces. В `docker/.env.prod` задай `AP_FRONTEND_URL=https://flows.example.com` со своим именем. Для чистого стенда используй сгенерированные ключи и пароли.
+3. Для отдельных имён направь DNS на публичный IP ВМ и задай в `docker/.env.prod` адрес Activepieces, например `AP_FRONTEND_URL=https://flows.example.com`. Если внешний Caddy уже направляет общий домен на ВМ, используй [схему с одним доменом](docs/docker.md#erpnext-и-activepieces-на-одном-домене) и URL вида `https://access.example.com/Activepieces`. Для чистого стенда используй сгенерированные ключи и пароли.
 4. Запусти стек.
 
    ```sh
@@ -48,6 +48,6 @@ make smoke
 
 В ERPNext русский доступен в **System Settings → Language**. Настройки языка сайта, отдельного пользователя и Activepieces описаны в [документации Docker](docs/docker.md#язык-интерфейса-и-администратор).
 
-Тестовые данные для вебхуков GitLab и Jira находятся в [образце доставки](tests/activepieces/delivery.example.json). После установки `access_flow` учётные записи заявителя и согласующего, сотрудников и сервисы можно создать в ERPNext. Интеграция Telegram находится в разработке. [Ручная настройка и проверка flow](docs/activepieces-demo.md)
+Тестовые данные для вебхуков GitLab и Jira находятся в [образце доставки](tests/activepieces/delivery.example.json). После установки `access_flow` учётные записи заявителя и согласующего, сотрудников и сервисы можно создать в ERPNext. Для согласования в Telegram импортируй два сценария в Activepieces, подключи бота и выдай согласующему одноразовую ссылку из карточки пользователя. [Настройка Telegram](docs/integrations.md#настройка-бота-на-стенде)
 
 [Карта документации](docs/README.md)

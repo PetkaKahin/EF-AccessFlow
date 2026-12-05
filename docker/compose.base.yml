@@ -27,6 +27,12 @@ x-redis: &redis
 
 x-activepieces-image: &activepieces-image ${ACTIVEPIECES_IMAGE:-activepieces/activepieces:0.94.0-hotfix.1}
 
+x-telegram-configuration: &telegram-configuration
+  TELEGRAM_BOT_USERNAME: ${TELEGRAM_BOT_USERNAME:-}
+  TELEGRAM_WEBHOOK_SECRET: ${TELEGRAM_WEBHOOK_SECRET:-}
+  TELEGRAM_DELIVERY_URL: ${TELEGRAM_DELIVERY_URL:-}
+  TELEGRAM_DELIVERY_SECRET: ${TELEGRAM_DELIVERY_SECRET:-}
+
 services:
   erpnext-db:
     image: ${MARIADB_IMAGE:-mariadb:11.8.8}
@@ -81,6 +87,7 @@ services:
   erpnext-backend:
     <<: *erpnext-runtime
     environment:
+      <<: *telegram-configuration
       ERPNEXT_SITE: ${ERPNEXT_SITE:-accessflow.localhost}
 
   erpnext-websocket:
@@ -115,14 +122,17 @@ services:
 
   erpnext-queue-short:
     <<: *erpnext-runtime
+    environment: *telegram-configuration
     command: ["bench", "worker", "--queue", "short,default"]
 
   erpnext-queue-long:
     <<: *erpnext-runtime
+    environment: *telegram-configuration
     command: ["bench", "worker", "--queue", "long,default,short"]
 
   erpnext-scheduler:
     <<: *erpnext-runtime
+    environment: *telegram-configuration
     command: ["bench", "schedule"]
 
   activepieces-db:
@@ -210,6 +220,19 @@ services:
   mockserver:
     image: ${MOCKSERVER_IMAGE:-mockserver/mockserver:9.4.0}
     restart: unless-stopped
+
+  telegram-webhook:
+    profiles: [telegram-setup]
+    image: *activepieces-image
+    read_only: true
+    entrypoint: ["node", "/usr/local/bin/register-telegram-webhook.mjs"]
+    environment:
+      TELEGRAM_BOT_USERNAME: ${TELEGRAM_BOT_USERNAME:-}
+      TELEGRAM_BOT_TOKEN: ${TELEGRAM_BOT_TOKEN:-}
+      TELEGRAM_UPDATES_URL: ${TELEGRAM_UPDATES_URL:-}
+      TELEGRAM_WEBHOOK_SECRET: ${TELEGRAM_WEBHOOK_SECRET:-}
+    volumes:
+      - ./scripts/register-telegram-webhook.mjs:/usr/local/bin/register-telegram-webhook.mjs:ro
 
 networks:
   erpnext-data:
