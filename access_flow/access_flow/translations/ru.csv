@@ -4,6 +4,8 @@ Until Date and Time,До даты и времени,Access Request
 Until Manually Revoked,До ручного отключения,Access Request
 Duration (Days),Количество дней
 Access Until,Дата и время окончания
+Approved,Согласовано
+You cannot submit a request assigned to yourself. Contact the administrator.,Нельзя создать заявку с собой в качестве согласующего. Обратитесь к администратору.
 Issue Telegram Link,Выдать ссылку Telegram
 One-time Telegram Link,Одноразовая ссылка Telegram
 Send this link privately to the selected user. It expires in 15 minutes.,Отправьте ссылку выбранному пользователю лично. Она действует 15 минут.
