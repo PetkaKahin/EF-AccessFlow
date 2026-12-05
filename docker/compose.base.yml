@@ -113,7 +113,13 @@ services:
       CLIENT_MAX_BODY_SIZE: 50m
       NGINX_WORKER_SHUTDOWN_TIMEOUT: 8s
     networks: [erpnext-data, default]
-    depends_on: [erpnext-backend, erpnext-websocket]
+    depends_on:
+      erpnext-backend:
+        condition: service_started
+        restart: true
+      erpnext-websocket:
+        condition: service_started
+        restart: true
     healthcheck:
       test: ["CMD-SHELL", "curl -fsS http://127.0.0.1:8080/api/method/ping | grep -q pong"]
       interval: 5s
