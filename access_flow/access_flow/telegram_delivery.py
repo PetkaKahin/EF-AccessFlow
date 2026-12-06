@@ -10,6 +10,7 @@ from access_flow.telegram import BINDING, REQUEST
 
 
 DELIVERY_HEADER = "X-AccessFlow-Delivery-Token"
+RETRY_DELAY_SECONDS = 30
 
 
 def delivery_settings():
@@ -82,24 +83,34 @@ def deliver_notification(request_id):
     payload = notification_payload(request, recipient, token)
     frappe.db.commit()
 
+    sent = send_notification(url, secret, payload)
+    current_lease = frappe.db.get_value(REQUEST, request_id, "telegram_retry_at", for_update=True)
+    if current_lease != lease:
+        return
+    if sent:
+        frappe.db.set_value(REQUEST, request_id, {
+            "telegram_notified_for": revision,
+            "telegram_retry_at": None,
+            "telegram_delivery_state": "Sent",
+        }, update_modified=False)
+    else:
+        frappe.db.set_value(
+            REQUEST, request_id, "telegram_retry_at",
+            add_to_date(now_datetime(), seconds=RETRY_DELAY_SECONDS), update_modified=False,
+        )
+        frappe.logger("access_flow").warning("Telegram notification for %s awaits retry.", request_id)
+
+
+def send_notification(url, secret, payload):
     try:
         response = requests.post(
             url, headers={DELIVERY_HEADER: secret}, json=payload,
             timeout=(5, 25), allow_redirects=False,
         )
         body = response.json() if response.status_code == 200 else None
-        if not isinstance(body, dict) or body.get("sent") is not True:
-            return
+        return isinstance(body, dict) and body.get("sent") is True
     except (requests.RequestException, ValueError):
-        return
-
-    current_lease = frappe.db.get_value(REQUEST, request_id, "telegram_retry_at", for_update=True)
-    if current_lease == lease:
-        frappe.db.set_value(REQUEST, request_id, {
-            "telegram_notified_for": revision,
-            "telegram_retry_at": None,
-            "telegram_delivery_state": "Sent",
-        }, update_modified=False)
+        return False
 
 
 def claim_notification(request_id):

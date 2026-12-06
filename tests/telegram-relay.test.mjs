@@ -154,4 +154,12 @@ test("the webhook leaves failed deliveries eligible for Telegram to retry", asyn
     upstream.mock.mockImplementation(async () => { throw new Error("network timeout"); });
     assert.equal((await webhook({ secret })).status, 502);
     assert.equal(upstream.mock.callCount(), 3);
+    upstream.mock.mockImplementation(async (_url, options) => {
+        assert.equal(options.body, '{"update_id":42}');
+        return Response.json({ ok: true });
+    });
+    const recovered = await webhook({ secret });
+    assert.equal(recovered.status, 200);
+    assert.deepEqual(await recovered.json(), { ok: true });
+    assert.equal(upstream.mock.callCount(), 4);
 });

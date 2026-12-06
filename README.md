@@ -9,7 +9,17 @@ make init
 make smoke
 ```
 
-При первом запуске `make init` создаёт локальный `.env` с паролями и ключами. Команды для слоёв `base`, `dev` и `prod` описаны в [документации Docker](docs/docker.md).
+При первом запуске `make init` создаёт локальный `.env` с паролями и ключами. Команды для слоёв `base`, `dev`, `test` и `prod` описаны в [документации Docker](docs/docker.md).
+
+## Запуск тестов
+
+```sh
+make test-up
+make STAGE=test test-access
+make STAGE=test test-telegram-recovery
+```
+
+Тестовый стек использует отдельные базы и настройки. Первый запуск создаёт пустой тестовый сайт. [Порты, подготовка flow и команды проверки](docs/testing.md#изолированный-тестовый-стенд)
 
 ## Развёртывание PROD на Ubuntu 22.04
 

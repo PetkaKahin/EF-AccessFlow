@@ -4,6 +4,7 @@ import secrets
 from unittest.mock import patch
 
 import frappe
+import requests
 from frappe.tests import IntegrationTestCase
 from frappe.utils import add_to_date, now_datetime
 
@@ -72,6 +73,61 @@ class TestTelegram(IntegrationTestCase):
         self.assertIsNone(telegram_delivery.claim_notification(request))
         frappe.db.set_value(telegram.REQUEST, request, "telegram_retry_at", add_to_date(lease, minutes=-3))
         self.assertEqual(telegram_delivery.claim_notification(request)[3], token)
+
+    def test_notification_requires_explicit_acknowledgement(self):
+        response = requests.Response()
+        with patch.object(telegram_delivery.requests, "post") as post:
+            for status, body, expected in (
+                (503, b'{"sent":true}', False),
+                (200, b'<html>unavailable</html>', False),
+                (200, b'{"sent":false}', False),
+                (200, b'{"sent":"true"}', False),
+                (200, b'{"sent":true}', True),
+            ):
+                with self.subTest(status=status, body=body):
+                    response.status_code = status
+                    response._content = body
+                    post.return_value = response
+                    self.assertIs(
+                        telegram_delivery.send_notification("http://activepieces.test/sync", "test-token", {}),
+                        expected,
+                    )
+
+    def test_notification_recovers_after_activepieces_is_back(self):
+        request = self.make_request()
+        self.assertTrue(telegram.bind_account(self.issue_link(), self.telegram_id))
+        now = now_datetime()
+        acknowledgement = requests.Response()
+        acknowledgement.status_code = 200
+        acknowledgement._content = b'{"sent":true}'
+
+        with (
+            patch.object(telegram_delivery, "delivery_settings", return_value=("http://activepieces.test/sync", "test-token")),
+            patch.object(telegram_delivery, "now_datetime", return_value=now) as clock,
+            patch.object(frappe.db, "commit"),
+            patch.object(telegram_delivery, "queue_notification", side_effect=telegram_delivery.deliver_notification),
+            patch.object(telegram_delivery.requests, "post",
+                         side_effect=(requests.ConnectionError("Activepieces is unavailable"), acknowledgement)) as post,
+        ):
+            telegram_delivery.queue_pending_notifications(self.approver)
+            self.assertEqual(frappe.db.get_value(telegram.REQUEST, request, "status"), "Pending")
+            self.assertEqual(frappe.db.get_value(telegram.REQUEST, request, "telegram_delivery_state"), "Retrying")
+            self.assertEqual(
+                frappe.db.get_value(telegram.REQUEST, request, "telegram_retry_at"),
+                add_to_date(now, seconds=30),
+            )
+
+            telegram_delivery.queue_pending_notifications(self.approver)
+            self.assertEqual(post.call_count, 1)
+            clock.return_value = add_to_date(now, seconds=30)
+            telegram_delivery.queue_pending_notifications(self.approver)
+
+            self.assertEqual(frappe.db.get_value(telegram.REQUEST, request, "status"), "Pending")
+            self.assertEqual(frappe.db.get_value(telegram.REQUEST, request, "telegram_delivery_state"), "Sent")
+            self.assertIsNone(frappe.db.get_value(telegram.REQUEST, request, "telegram_retry_at"))
+            telegram_delivery.queue_pending_notifications(self.approver)
+            self.assertEqual(post.call_count, 2)
+            self.assertEqual(post.call_args_list[0].kwargs["json"], post.call_args_list[1].kwargs["json"])
 
     def test_approval_is_recorded_once_and_revocation_disables_buttons(self):
         request = self.make_request()

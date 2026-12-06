@@ -14,9 +14,14 @@ from access_flow import demo_delivery, telegram
 
 class DemoAcceptance(unittest.TestCase):
     def setUp(self):
+        if not all(demo_delivery.settings()) or not os.environ.get("TELEGRAM_WEBHOOK_SECRET"):
+            self.fail("Configure the local demo flow and Telegram webhook secret before testing.")
+        if os.environ.get("TELEGRAM_DELIVERY_URL"):
+            self.fail("Use a DEV environment without outgoing Telegram notifications for this test.")
         self.addCleanup(self.cleanup)
         self.records = []
         self.routes = []
+        self.expectations = set()
         self.suffix = secrets.token_hex(5)
         self.requester, self.requester_headers = self.make_user("requester", "Access Flow Requester")
         self.approver, self.approver_headers = self.make_user("approver", "Access Flow Manager")
@@ -54,8 +59,10 @@ class DemoAcceptance(unittest.TestCase):
         for doctype, name in reversed(self.records):
             frappe.delete_doc(doctype, name, force=True, ignore_missing=True)
         frappe.db.commit()
+        for expectation in self.expectations:
+            self.mock("clear?type=EXPECTATIONS", {"id": expectation})
         for route in self.routes:
-            self.mock("clear", {"path": route})
+            self.mock("clear?type=LOG", {"path": route})
 
     def mock(self, operation, body):
         response = requests.put(f"http://mockserver:1080/mockserver/{operation}", json=body, timeout=5)
@@ -78,12 +85,16 @@ class DemoAcceptance(unittest.TestCase):
         return name, route
 
     def expect(self, route, mock_response):
-        self.mock("expectation", {
+        self.install_expectation({
             "id": route.rsplit("/", 1)[-1],
             "priority": 20,
             "httpRequest": {"method": "POST", "path": route},
             "httpResponse": mock_response,
         })
+
+    def install_expectation(self, expectation):
+        self.expectations.add(expectation["id"])
+        self.mock("expectation", expectation)
 
     def create_request(self, *services):
         frappe.db.commit()
@@ -223,18 +234,20 @@ class DemoAcceptance(unittest.TestCase):
             "method": "POST", "path": receiver,
             "headers": {"Idempotency-Key": [delivery_id]},
         }
-        self.mock("expectation", {
+        self.install_expectation({
+            "id": f"receiver-applied-{self.suffix}",
             "httpRequest": matcher, "priority": 30, "times": {"remainingTimes": 1},
             "httpResponse": {
                 "statusCode": 201, "body": "applied",
                 "delay": {"timeUnit": "MILLISECONDS", "value": 5000},
             },
         })
-        self.mock("expectation", {
+        self.install_expectation({
+            "id": f"receiver-duplicate-{self.suffix}",
             "httpRequest": matcher, "priority": 20,
             "httpResponse": {"statusCode": 200, "body": "already applied"},
         })
-        self.mock("expectation", {
+        self.install_expectation({
             "id": gateway.rsplit("/", 1)[-1],
             "httpRequest": {"method": "POST", "path": gateway}, "priority": 20,
             "httpOverrideForwardedRequest": {"httpRequest": {
@@ -296,9 +309,5 @@ if __name__ == "__main__":
     frappe.connect()
     if not frappe.conf.allow_tests:
         raise SystemExit("Enable allow_tests on the local test site.")
-    if not all(demo_delivery.settings()) or not os.environ.get("TELEGRAM_WEBHOOK_SECRET"):
-        raise SystemExit("Configure the local demo flow and Telegram webhook secret before testing.")
-    if os.environ.get("TELEGRAM_DELIVERY_URL"):
-        raise SystemExit("Use a DEV environment without outgoing Telegram notifications for this test.")
     frappe.set_user("Administrator")
     unittest.main()

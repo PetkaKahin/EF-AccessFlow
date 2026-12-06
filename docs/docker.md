@@ -6,9 +6,10 @@
 | --- | --- |
 | `base` | ERPNext/Frappe, Activepieces Community, Mock Server, их базы, очереди, тома и проверки готовности. Порты хоста не публикуются. |
 | `dev` | Локальные веб-интерфейсы и порт Mock Server для тестов. Проект Compose `ef-accessflow-dev`, настройки в `.env`. |
+| `test` | Изолированный Compose-проект `ef-accessflow-test`, отдельные порты и настройки в `docker/.env.test`. |
 | `prod` | Отдельный проект Compose `ef-accessflow-prod`. Интерфейсы ERPNext и Activepieces привязаны к loopback для HTTPS-прокси на хосте. Mock Server доступен в сети Docker. Настройки в `docker/.env.prod`. |
 
-Compose выбирает слой `dev` по умолчанию. Проверить общий слой отдельно можно командой `docker compose --env-file .env -f docker/compose.base.yml config --quiet`. У `dev` и `prod` собственные БД, очереди и тома. Для параллельного запуска выбери разные порты ERPNext и Activepieces в файлах окружения.
+Compose выбирает слой `dev` по умолчанию. Проверить общий слой отдельно можно командой `docker compose --env-file .env -f docker/compose.base.yml config --quiet`. У `dev`, `test` и `prod` собственные БД, очереди и тома. Для параллельного запуска DEV и PROD выбери разные порты ERPNext и Activepieces. Слой `test` использует отдельные порты и настройки. [Запуск изолированных тестов](testing.md#изолированный-тестовый-стенд)
 
 ## Раскладка файлов
 
@@ -131,7 +132,8 @@ curl -fsS --max-time 10 https://access.example.com/Activepieces/api/v1/health
 | `make logs SERVICE=activepieces` | Посмотреть запуск, миграции и ошибки Activepieces. |
 | `make smoke` | Проверить Frappe ping, здоровье API Activepieces и Mock Server. |
 | `make STAGE=prod telegram-webhook` | Зарегистрировать [настроенный вебхук Telegram](integrations.md#настройка-бота-на-стенде) из `docker/.env.prod`. |
-| `make test-delivery` | Проверить опубликованный тестовый flow с параметрами из [инструкции](activepieces-demo.md#запуск-тестов). |
+| `make erpnext-doctor` | Проверить планировщик и рабочие очереди ERPNext. |
+| `make STAGE=test test-delivery FLOW_ID=your-flow-id` | Проверить опубликованный тестовый flow с параметрами из [инструкции](activepieces-demo.md#запуск-тестов). |
 | `make down` | Остановить контейнеры с сохранением томов. |
 
 Если порт занят, измени соответствующий `*_PORT` в файле окружения и повтори запуск. При ошибке установки ERPNext сначала посмотри журнал `erpnext-init`. Дополнительные параметры Docker Compose к PROD передавай с `ACCESSFLOW_STAGE=prod docker compose --env-file docker/.env.prod`.
@@ -147,7 +149,10 @@ curl -fsS --max-time 10 https://access.example.com/Activepieces/api/v1/health
 ```sh
 make STAGE=prod up
 make STAGE=prod erpnext-migrate
+make STAGE=prod erpnext-doctor
 make STAGE=prod smoke
 ```
 
 `ERPNEXT_IMAGE` задаёт базовый образ ERPNext, поверх которого собирается образ с приложением `access_flow`. Миграция использует имя сайта из `ERPNEXT_SITE`. Для очистки кеша сайта выполни `make STAGE=prod erpnext-clear-cache`. [Bench Migrate](https://docs.frappe.io/framework/user/en/bench/reference/migrate) · [Сборка образа с приложениями](https://frappe.github.io/frappe_docker/02-setup/02-build-setup.html)
+
+При создании сайта Compose включает Frappe Scheduler. Если он выключен на уже установленном стенде, выполни `make STAGE=prod erpnext-enable-scheduler`. Планировщик нужен для повторной доставки затронутых уведомлений после восстановления Activepieces.

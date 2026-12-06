@@ -7,23 +7,38 @@
 3. Пересобери ERPNext, перезапусти контейнеры с новым окружением и выполни миграцию. Для стенда команды идут с `STAGE=prod` по [инструкции обновления](docker.md#обновления-и-данные). Убедись, что планировщик ERPNext запущен.
 4. Создай заявку на Jira и GitLab с одним согласующим и согласуй её в Telegram. В карточке заявки обнови страницу и посмотри колонку **Демонстрационная выдача**. Встроенные ожидания Mock Server дают Jira HTTP 200 и GitLab HTTP 503. Путь строится по имени из справочника **Access Service** с учётом регистра.
 
-Чтобы во время показа переключить GitLab на HTTP 200, выполни в каталоге проекта команду:
+Для автоприёмки запусти `make test-up` и импортируй тот же flow в тестовый Activepieces на `http://localhost:18081`. После публикации запиши ID flow в `TEST_DEMO_FLOW_ID`, а секрет триггера в `TEST_DEMO_DELIVERY_SECRET` в отдельном файле `docker/.env.test`. Выполни `make test-up` и `make STAGE=test test-demo-delivery`. Тестовый ERPNext обращается к Activepieces внутри проекта `ef-accessflow-test`.
+
+## Работа с Mock Server
+
+На ВМ запускай команды из `/opt/EF-AccessFlow`. Для локального DEV убери `STAGE=prod`, для изолированного стенда используй `STAGE=test`. `mock-response` и `mock-requests` выполняются через контейнер Activepieces, поэтому оба сервиса должны быть запущены.
+
+Перед демонстрацией задай GitLab ответ HTTP 503. После первой неудачной доставки переключи его на HTTP 200.
 
 ```sh
+make STAGE=prod mock-response SERVICE=GitLab STATUS=503
 make STAGE=prod mock-response SERVICE=GitLab STATUS=200
 ```
 
-Открой заявку под `System Manager`, нажми **Повторить доставку** и выбери GitLab. После завершения обнови карточку. У обеих строк будет состояние «Доставлен». История решения содержит одну запись. Для возврата исходного поведения выполни `make STAGE=prod mock-response SERVICE=GitLab STATUS=503`. Начальные ожидания также применяются при перезапуске Mock Server. [Контракт выдачи](integrations.md#демонстрационные-вебхуки-для-внешних-сервисов)
+Переключение ответа применяется к новым HTTP-запросам. Чтобы повторно отправить вебхук, открой заявку под `System Manager`, нажми **Повторить доставку** и выбери GitLab. После завершения обнови карточку. У обеих строк будет состояние «Доставлен». История решения содержит одну запись. [Контракт выдачи](integrations.md#демонстрационные-вебхуки-для-внешних-сервисов)
 
-Для другого сервиса укажи его точное имя из **Access Service** в `SERVICE` и нужный код ответа в `STATUS`. В DEV команду можно выполнить без `STAGE=prod`.
+Для другого сервиса укажи его точное имя из **Access Service** в `SERVICE` и нужный HTTP-код от 200 до 599 в `STATUS`.
 
-Чтобы посмотреть журнал вебхуков одной заявки, выполни:
+Чтобы посмотреть журнал вебхуков одной заявки, подставь её номер в `REQUEST`.
 
 ```sh
 make STAGE=prod mock-requests REQUEST=AR-00010
 ```
 
-Подставь номер заявки в `REQUEST`. Команда показывает сервис, идентификатор доставки, `Idempotency-Key` и HTTP-статус. После ручного повтора сравни ключи двух запросов к GitLab. При отклонении заявки Mock Server сообщает, что запросов с её номером нет.
+После ручного повтора ожидаются одна строка Jira с HTTP 200 и две строки GitLab с HTTP 503 и 200. У обеих попыток GitLab совпадают `delivery_id` и `Idempotency-Key`. Для отклонённой заявки журнал пуст.
+
+| Что сделать | Команда |
+| --- | --- |
+| Проверить состояние | `make STAGE=prod ps SERVICE=mockserver` |
+| Читать журнал контейнера | `make STAGE=prod logs SERVICE=mockserver FOLLOW=1 TAIL=50` |
+| Перезапустить с начальными ответами | `make STAGE=prod restart SERVICE=mockserver` |
+
+Перезапуск очищает журнал запросов и возвращает начальные ответы из конфигурации. Сверь журнал заявки перед перезапуском. В DEV панель доступна на `http://localhost:1080/mockserver/dashboard` при стандартном порте. На ВМ Mock Server доступен внутри Compose.
 
 ## Изолированная проверка сценария с несколькими получателями
 
@@ -44,15 +59,13 @@ make STAGE=prod mock-requests REQUEST=AR-00010
 
 ## Запуск тестов
 
-Нужны Python 3.10+, опубликованный тестовый flow и выделенный Mock Server. Во время прогона тесты создают и удаляют ожидания своего префикса `/accessflow-test/`. Запускай их последовательно и используй этот префикс только для тестов. Управляющий URL Mock Server должен быть доступен машине, с которой запускаются тесты. [Mock Server в Docker](https://www.mock-server.com/where/docker.html)
+Нужны Python 3.10+, опубликованный flow и изолированный тестовый стек. Во время прогона тесты создают и удаляют ожидания своего префикса `/accessflow-test/`. Запускай их последовательно и используй этот префикс только для тестов. [Mock Server в Docker](https://www.mock-server.com/where/docker.html)
 
 ```sh
-export ACCESSFLOW_DELIVERY_URL='http://localhost:8081/api/v1/webhooks/<flow-id>/sync'
-export ACCESSFLOW_MOCK_SERVER_URL='http://localhost:1080'
-python3 -B tests/activepieces/test_delivery.py -v
+make STAGE=test test-delivery FLOW_ID=your-flow-id
 ```
 
-URL в примере заменяются адресами тестового окружения. При запуске через `make test-delivery` адрес Mock Server берётся из Docker для DEV. Если вход защищён заголовками, передай их через `ACCESSFLOW_DELIVERY_HEADERS` как JSON-объект со строковыми значениями. Альтернативный образец передаётся через `ACCESSFLOW_DELIVERY_FIXTURE`. В образце `$request_id` заменяется уникальным ID заявки, `$services` — списком получателей, `$service` — именем текущего получателя. [Docker-окружение](docker.md#первый-запуск-dev)
+Подставь ID опубликованного flow вместо `your-flow-id`. Make берёт адреса Activepieces и Mock Server из тестового проекта. Если вход защищён заголовками, передай их через `ACCESSFLOW_DELIVERY_HEADERS` как JSON-объект со строковыми значениями. Альтернативный образец передаётся через `ACCESSFLOW_DELIVERY_FIXTURE`. В образце `$request_id` заменяется уникальным ID заявки, `$services` — списком получателей, `$service` — именем текущего получателя. [Изолированный тестовый стенд](testing.md#изолированный-тестовый-стенд)
 
 | Сценарий | Mock Server | Проверяемый итог |
 | --- | --- | --- |

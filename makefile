@@ -4,16 +4,18 @@ ifeq ($(STAGE),dev)
 ENV_FILE ?= .env
 else ifeq ($(STAGE),prod)
 ENV_FILE ?= docker/.env.prod
+else ifeq ($(STAGE),test)
+ENV_FILE ?= docker/.env.test
 else
-$(error STAGE must be dev or prod)
+$(error STAGE must be dev, test or prod)
 endif
 
 COMPOSE := ACCESSFLOW_STAGE="$(STAGE)" docker compose --env-file "$(ENV_FILE)"
 
 .DEFAULT_GOAL := help
 .PHONY: help env init config up ps logs start stop restart down smoke mock-response mock-requests \
-	erpnext-backup erpnext-migrate erpnext-clear-cache activepieces-backup \
-	test-delivery test-access test-demo-delivery telegram-check telegram-webhook
+	erpnext-backup erpnext-migrate erpnext-clear-cache erpnext-doctor erpnext-enable-scheduler activepieces-backup \
+	test-up test-down test-reset test-delivery test-access test-demo-delivery test-telegram-recovery telegram-check telegram-webhook
 
 TAIL ?= 100
 
@@ -32,10 +34,14 @@ help:
 		'make mock-response SERVICE=GitLab STATUS=200  Set a demo response in Mock Server' \
 		'make mock-requests REQUEST=AR-00010  Show recorded demo requests and HTTP responses' \
 		'make erpnext-backup / erpnext-migrate / erpnext-clear-cache  Maintain the ERPNext site' \
+		'make erpnext-doctor / erpnext-enable-scheduler  Inspect or enable the ERPNext scheduler' \
 		'make activepieces-backup > activepieces.dump  Export the Activepieces database' \
-		'make test-delivery Run the Activepieces delivery tests (DEV)' \
-		'make test-access   Run Frappe tests (DEV, optionally MODULE=access_flow.tests.test_telegram)' \
-		'make test-demo-delivery Run the configured ERPNext → Activepieces → Mock Server demo (DEV)' \
+		'make test-up / test-down  Start or stop the isolated test stack' \
+		'make STAGE=test test-reset  Remove the isolated test stack and its volumes' \
+		'make STAGE=test test-access          Run Frappe tests (optional MODULE)' \
+		'make STAGE=test test-telegram-recovery  Verify retry without waiting for the timer' \
+		'make STAGE=test test-demo-delivery   Run the configured delivery demo' \
+		'make STAGE=test test-delivery        Run the configured Activepieces delivery checks' \
 		'make telegram-check Verify the configured Telegram route without changing the webhook' \
 		'make telegram-webhook Register the configured Telegram webhook' \
 		'STAGE=prod         Select production configuration'
@@ -89,6 +95,12 @@ erpnext-migrate:
 erpnext-clear-cache:
 	$(COMPOSE) exec -T erpnext-backend sh -c 'bench --site "$$ERPNEXT_SITE" clear-cache'
 
+erpnext-doctor:
+	$(COMPOSE) exec -T erpnext-backend sh -c 'bench --site "$$ERPNEXT_SITE" doctor'
+
+erpnext-enable-scheduler:
+	$(COMPOSE) exec -T erpnext-backend sh -c 'bench --site "$$ERPNEXT_SITE" enable-scheduler && bench --site "$$ERPNEXT_SITE" clear-cache'
+
 activepieces-backup:
 	@$(COMPOSE) exec -T activepieces-db sh -c 'pg_dump -U "$$POSTGRES_USER" -Fc "$$POSTGRES_DB"'
 
@@ -101,21 +113,41 @@ smoke:
 		$(COMPOSE) exec -T mockserver /mockserver-healthcheck; \
 		printf '%s\n' 'ERPNext, Activepieces and Mock Server responded.'
 
+test-up:
+	$(MAKE) STAGE=test ENV_FILE=docker/.env.test up
+	$(MAKE) STAGE=test ENV_FILE=docker/.env.test erpnext-migrate
+	$(MAKE) STAGE=test ENV_FILE=docker/.env.test erpnext-enable-scheduler
+
+test-down:
+	$(MAKE) STAGE=test ENV_FILE=docker/.env.test down
+
+test-reset:
+	@test "$(STAGE)" = test || { printf '%s\n' 'Use make STAGE=test test-reset.' >&2; exit 2; }
+	$(COMPOSE) down --volumes
+
+test-delivery: export ACCESSFLOW_TEST_FLOW_ID := $(value FLOW_ID)
 test-delivery:
+	@test "$(STAGE)" = test || { printf '%s\n' 'Use make STAGE=test test-delivery.' >&2; exit 2; }
 	@set -eu; \
-		if [ -z "$${ACCESSFLOW_MOCK_SERVER_URL:-}" ]; then \
-			mockserver=$$($(COMPOSE) port mockserver 1080); \
-			export ACCESSFLOW_MOCK_SERVER_URL="http://$$mockserver"; \
-		fi; \
+		case "$$ACCESSFLOW_TEST_FLOW_ID" in ''|*[!a-zA-Z0-9_-]*) \
+			printf '%s\n' 'Set FLOW_ID to the published flow in the test stack.' >&2; exit 2;; esac; \
+		mockserver=$$($(COMPOSE) port mockserver 1080); \
+		activepieces=$$($(COMPOSE) port activepieces 80); \
+		export ACCESSFLOW_MOCK_SERVER_URL="http://$$mockserver"; \
+		export ACCESSFLOW_DELIVERY_URL="http://$$activepieces/api/v1/webhooks/$$ACCESSFLOW_TEST_FLOW_ID/sync"; \
 		python3 -B tests/activepieces/test_delivery.py -v
 
 test-access: export ACCESSFLOW_TEST_MODULE := $(value MODULE)
 test-access:
-	@test "$(STAGE)" = dev
+	@test "$(STAGE)" = test || { printf '%s\n' 'Use make STAGE=test test-access.' >&2; exit 2; }
 	@$(COMPOSE) exec -T erpnext-backend sh -c '\
 		if [ -n "$$1" ]; then set -- --module "$$1"; else set -- --app access_flow; fi; \
 		bench --site "$$ERPNEXT_SITE" run-tests "$$@"' sh "$$ACCESSFLOW_TEST_MODULE"
 
 test-demo-delivery:
-	@test "$(STAGE)" = dev
+	@test "$(STAGE)" = test || { printf '%s\n' 'Use make STAGE=test test-demo-delivery.' >&2; exit 2; }
 	$(COMPOSE) exec -T erpnext-backend sh -c 'bench_dir=$$PWD; cd sites && "$$bench_dir/env/bin/python" -m access_flow.tests.demo_acceptance -v'
+
+test-telegram-recovery:
+	@test "$(STAGE)" = test || { printf '%s\n' 'Use make STAGE=test test-telegram-recovery.' >&2; exit 2; }
+	$(COMPOSE) exec -T erpnext-backend sh -c 'bench --site "$$ERPNEXT_SITE" run-tests --module access_flow.tests.test_telegram --test test_notification_recovers_after_activepieces_is_back'

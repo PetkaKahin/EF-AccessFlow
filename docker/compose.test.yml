@@ -1,0 +1,37 @@
+x-test-erpnext: &test-erpnext
+  image: ef-accessflow-erpnext:test
+  environment:
+    TELEGRAM_DELIVERY_URL: ""
+    TELEGRAM_DELIVERY_SECRET: ""
+    ACCESSFLOW_DEMO_DELIVERY_URL: "http://activepieces/api/v1/webhooks/${TEST_DEMO_FLOW_ID:-}/sync"
+    ACCESSFLOW_DEMO_DELIVERY_SECRET: ${TEST_DEMO_DELIVERY_SECRET:-}
+
+services:
+  erpnext-init:
+    <<: *test-erpnext
+    environment:
+      ERPNEXT_ALLOW_TESTS: "1"
+  erpnext-backend: *test-erpnext
+  erpnext-websocket: *test-erpnext
+  erpnext-queue-short: *test-erpnext
+  erpnext-queue-long: *test-erpnext
+  erpnext-scheduler: *test-erpnext
+  erpnext-frontend:
+    <<: *test-erpnext
+    ports:
+      - "127.0.0.1:${TEST_ERPNEXT_PORT:-18080}:8080"
+  activepieces:
+    environment:
+      AP_FRONTEND_URL: "http://localhost:${TEST_ACTIVEPIECES_PORT:-18081}"
+      AP_WORKER_CONCURRENCY: "1"
+    ports:
+      - "127.0.0.1:${TEST_ACTIVEPIECES_PORT:-18081}:80"
+  mockserver:
+    ports:
+      - "127.0.0.1:${TEST_MOCKSERVER_PORT:-11080}:1080"
+  telegram-webhook:
+    environment:
+      TELEGRAM_BOT_TOKEN: ""
+      TELEGRAM_RELAY_URL: ""
+      TELEGRAM_RELAY_ADMIN_SECRET: ""
+      TELEGRAM_UPDATES_URL: ""
