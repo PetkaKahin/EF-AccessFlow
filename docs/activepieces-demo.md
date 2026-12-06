@@ -7,25 +7,15 @@
 3. Пересобери ERPNext, перезапусти контейнеры с новым окружением и выполни миграцию. Для стенда команды идут с `STAGE=prod` по [инструкции обновления](docker.md#обновления-и-данные). Убедись, что планировщик ERPNext запущен.
 4. Создай заявку на Jira и GitLab с одним согласующим и согласуй её в Telegram. В карточке заявки обнови страницу и посмотри колонку **Демонстрационная выдача**. Встроенные ожидания Mock Server дают Jira HTTP 200 и GitLab HTTP 503. Путь строится по имени из справочника **Access Service** с учётом регистра.
 
-Чтобы во время показа переключить GitLab на HTTP 200, вызови управление Mock Server внутри сети Compose:
+Чтобы во время показа переключить GitLab на HTTP 200, выполни в каталоге проекта команду:
 
 ```sh
-ACCESSFLOW_STAGE=prod docker compose --env-file docker/.env.prod exec -T activepieces node --input-type=module - <<'JS'
-const response = await fetch("http://mockserver:1080/mockserver/expectation", {
-    method: "PUT",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({
-        id: "accessflow-demo-gitlab",
-        priority: 10,
-        httpRequest: { method: "POST", path: "/accessflow-demo/service-GitLab" },
-        httpResponse: { statusCode: 200 },
-    }),
-});
-if (!response.ok) throw new Error(`Mock Server returned HTTP ${response.status}`);
-JS
+make STAGE=prod mock-response SERVICE=GitLab STATUS=200
 ```
 
-Открой заявку под `System Manager`, нажми **Повторить доставку** и выбери GitLab. После завершения обнови карточку. У обеих строк будет состояние «Доставлен». История решения содержит одну запись. Для возврата исходного поведения установи тем же вызовом HTTP 503. Начальные ожидания также применяются при перезапуске Mock Server. [Контракт выдачи](integrations.md#демонстрационные-вебхуки-для-внешних-сервисов)
+Открой заявку под `System Manager`, нажми **Повторить доставку** и выбери GitLab. После завершения обнови карточку. У обеих строк будет состояние «Доставлен». История решения содержит одну запись. Для возврата исходного поведения выполни `make STAGE=prod mock-response SERVICE=GitLab STATUS=503`. Начальные ожидания также применяются при перезапуске Mock Server. [Контракт выдачи](integrations.md#демонстрационные-вебхуки-для-внешних-сервисов)
+
+Для другого сервиса укажи его точное имя из **Access Service** в `SERVICE` и нужный код ответа в `STATUS`. В DEV команду можно выполнить без `STAGE=prod`.
 
 ## Изолированная проверка сценария с несколькими получателями
 
