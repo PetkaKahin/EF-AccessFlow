@@ -11,17 +11,30 @@ endif
 COMPOSE := ACCESSFLOW_STAGE="$(STAGE)" docker compose --env-file "$(ENV_FILE)"
 
 .DEFAULT_GOAL := help
-.PHONY: help env init config up ps logs down smoke mock-response test-delivery test-access test-demo-delivery telegram-check telegram-webhook
+.PHONY: help env init config up ps logs start stop restart down smoke mock-response mock-requests \
+	erpnext-backup erpnext-migrate erpnext-clear-cache activepieces-backup \
+	test-delivery test-access test-demo-delivery telegram-check telegram-webhook
+
+TAIL ?= 100
+
+up ps logs start stop restart: export ACCESSFLOW_COMPOSE_SERVICES := $(value SERVICE)
+logs: export ACCESSFLOW_LOG_TAIL := $(value TAIL)
+logs: export ACCESSFLOW_LOG_FOLLOW := $(value FOLLOW)
 
 help:
 	@printf '%s\n' 'make init          Create local settings and start the stack' \
 		'make config        Validate the Compose model' \
 		'make smoke         Check HTTP endpoints of the running stack' \
-		'make ps / logs     Inspect services (optionally SERVICE=activepieces)' \
+		'make up            Build and apply settings (optionally SERVICE=activepieces)' \
+		'make ps / logs     Inspect services (optionally SERVICE=activepieces, logs accept FOLLOW=1 TAIL=100)' \
+		'make start / stop / restart  Control running services (optionally SERVICE=mockserver)' \
 		'make down          Stop the stack and preserve volumes' \
 		'make mock-response SERVICE=GitLab STATUS=200  Set a demo response in Mock Server' \
+		'make mock-requests REQUEST=AR-00010  Show recorded demo requests and HTTP responses' \
+		'make erpnext-backup / erpnext-migrate / erpnext-clear-cache  Maintain the ERPNext site' \
+		'make activepieces-backup > activepieces.dump  Export the Activepieces database' \
 		'make test-delivery Run the Activepieces delivery tests (DEV)' \
-		'make test-access   Run Frappe permissions, report and Telegram tests (DEV)' \
+		'make test-access   Run Frappe tests (DEV, optionally MODULE=access_flow.tests.test_telegram)' \
 		'make test-demo-delivery Run the configured ERPNext → Activepieces → Mock Server demo (DEV)' \
 		'make telegram-check Verify the configured Telegram route without changing the webhook' \
 		'make telegram-webhook Register the configured Telegram webhook' \
@@ -36,13 +49,18 @@ config: env
 	$(COMPOSE) config --quiet
 
 up: env
-	$(COMPOSE) up --build --detach --wait --wait-timeout 600
+	set -f; $(COMPOSE) up --build --detach --wait --wait-timeout 600 -- $$ACCESSFLOW_COMPOSE_SERVICES
 
 ps:
-	$(COMPOSE) ps -a
+	set -f; $(COMPOSE) ps -a -- $$ACCESSFLOW_COMPOSE_SERVICES
 
 logs:
-	$(COMPOSE) logs --tail 100 $(SERVICE)
+	@set -f; \
+		follow=; if [ "$$ACCESSFLOW_LOG_FOLLOW" = 1 ]; then follow=--follow; fi; \
+		$(COMPOSE) logs --tail "$$ACCESSFLOW_LOG_TAIL" $$follow -- $$ACCESSFLOW_COMPOSE_SERVICES
+
+start stop restart:
+	set -f; $(COMPOSE) $@ -- $$ACCESSFLOW_COMPOSE_SERVICES
 
 down:
 	$(COMPOSE) down
@@ -57,6 +75,22 @@ mock-response: export ACCESSFLOW_MOCK_SERVICE := $(value SERVICE)
 mock-response: export ACCESSFLOW_MOCK_STATUS := $(value STATUS)
 mock-response:
 	@$(COMPOSE) exec -T activepieces node --input-type=module - "$$ACCESSFLOW_MOCK_SERVICE" "$$ACCESSFLOW_MOCK_STATUS" < docker/scripts/set-mock-response.mjs
+
+mock-requests: export ACCESSFLOW_MOCK_REQUEST := $(value REQUEST)
+mock-requests:
+	@$(COMPOSE) exec -T activepieces node --input-type=module - "$$ACCESSFLOW_MOCK_REQUEST" < docker/scripts/show-mock-requests.mjs
+
+erpnext-backup:
+	$(COMPOSE) exec -T erpnext-backend sh -c 'bench --site "$$ERPNEXT_SITE" backup --with-files'
+
+erpnext-migrate:
+	$(COMPOSE) exec -T erpnext-backend sh -c 'bench --site "$$ERPNEXT_SITE" migrate'
+
+erpnext-clear-cache:
+	$(COMPOSE) exec -T erpnext-backend sh -c 'bench --site "$$ERPNEXT_SITE" clear-cache'
+
+activepieces-backup:
+	@$(COMPOSE) exec -T activepieces-db sh -c 'pg_dump -U "$$POSTGRES_USER" -Fc "$$POSTGRES_DB"'
 
 smoke:
 	@set -eu; \
@@ -75,9 +109,12 @@ test-delivery:
 		fi; \
 		python3 -B tests/activepieces/test_delivery.py -v
 
+test-access: export ACCESSFLOW_TEST_MODULE := $(value MODULE)
 test-access:
 	@test "$(STAGE)" = dev
-	$(COMPOSE) exec -T erpnext-backend sh -c 'bench --site "$$ERPNEXT_SITE" run-tests --app access_flow'
+	@$(COMPOSE) exec -T erpnext-backend sh -c '\
+		if [ -n "$$1" ]; then set -- --module "$$1"; else set -- --app access_flow; fi; \
+		bench --site "$$ERPNEXT_SITE" run-tests "$$@"' sh "$$ACCESSFLOW_TEST_MODULE"
 
 test-demo-delivery:
 	@test "$(STAGE)" = dev

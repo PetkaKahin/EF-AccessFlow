@@ -71,7 +71,7 @@
 На отдельном DEV-сайте с разрешённым запуском тестов выполни:
 
 ```sh
-docker compose exec -T erpnext-backend bench --site accessflow.localhost run-tests --module access_flow.tests.test_telegram
+make test-access MODULE=access_flow.tests.test_telegram
 ```
 
 Для проверки сквозного пути импортируй оба flow в тестовый проект по [инструкции](integrations.md#настройка-бота-на-стенде). Временно направь шаги Telegram Bot на тестовый HTTP-адрес Mock Server, возвращающий `{"ok":true}`. Проверь доставку после привязки, обе кнопки, повтор и вызов с неверным секретом.
@@ -89,7 +89,7 @@ docker compose exec -T erpnext-backend bench --site accessflow.localhost run-tes
 После миграции DEV-сайта запусти:
 
 ```sh
-docker compose exec -T erpnext-backend bench --site accessflow.localhost run-tests --module access_flow.tests.test_access_request_overview
+make test-access MODULE=access_flow.tests.test_access_request_overview
 ```
 
 На локальном ERPNext оба режима отчёта вернули HTTP 200 с русскими подписями под ролью `Access Flow Manager`. Загрузка отчёта и расчёт через API под ролью заявителя вернули HTTP 403. Прямой запрос списка карточек под одной ролью руководителя тоже вернул HTTP 403.

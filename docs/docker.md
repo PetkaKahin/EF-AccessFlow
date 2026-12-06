@@ -103,7 +103,7 @@ curl -fsS --max-time 10 -H 'Host: flows.example.com' http://192.0.2.10:8081/api/
 
 1. Установи [конфигурацию маршрутов](../docker/nginx/shared-domain.conf) командой `sudo install -m 0644 docker/nginx/shared-domain.conf /etc/nginx/snippets/ef-accessflow-shared-domain.conf`. Добавь `include /etc/nginx/snippets/ef-accessflow-shared-domain.conf;` в блок `server`, который принимает запросы от Caddy и проксирует корень на ERPNext. Конфигурация использует стандартные loopback-порты из `compose.prod.yml` и модуль nginx `ngx_http_sub_module`.
 2. Выполни `sudo nginx -t` и `sudo systemctl reload nginx`.
-3. В `docker/.env.prod` задай `AP_FRONTEND_URL=https://access.example.com/Activepieces` со своим доменом. Примени настройку командой `ACCESSFLOW_STAGE=prod docker compose --env-file docker/.env.prod up -d --no-deps --wait activepieces`. Скопируй новый URL из опубликованного flow при повторной регистрации существующего Telegram-вебхука.
+3. В `docker/.env.prod` задай `AP_FRONTEND_URL=https://access.example.com/Activepieces` со своим доменом. Примени настройку командой `make STAGE=prod up SERVICE=activepieces`. Скопируй новый URL из опубликованного flow при повторной регистрации существующего Telegram-вебхука.
 
 Проверь ответы через публичный домен.
 
@@ -120,6 +120,13 @@ curl -fsS --max-time 10 https://access.example.com/Activepieces/api/v1/health
 | --- | --- |
 | `make config` | Проверить модель Compose. |
 | `make ps` | Посмотреть состояние контейнеров, включая `erpnext-init`. |
+| `make up SERVICE=activepieces` | Применить настройки и дождаться готовности Activepieces. Без `SERVICE` запускается весь стек. |
+| `make start SERVICE=mockserver` | Запустить существующий контейнер. |
+| `make stop SERVICE=mockserver` | Остановить контейнер с сохранением данных. |
+| `make restart SERVICE=mockserver` | Перезапустить контейнер. |
+| `make logs SERVICE=activepieces FOLLOW=1 TAIL=50` | Показать последние 50 строк журнала и следить за новыми записями. |
+| `make mock-response SERVICE=GitLab STATUS=200` | Задать код ответа для GitLab в Mock Server. |
+| `make mock-requests REQUEST=AR-00010` | Показать HTTP-ответы и ключи доставки по заявке. |
 | `make logs SERVICE=erpnext-init` | Проверить завершение первичной установки. |
 | `make logs SERVICE=activepieces` | Посмотреть запуск, миграции и ошибки Activepieces. |
 | `make smoke` | Проверить Frappe ping, здоровье API Activepieces и Mock Server. |
@@ -133,14 +140,14 @@ curl -fsS --max-time 10 https://access.example.com/Activepieces/api/v1/health
 
 Файлы сайта, MariaDB, очередь ERPNext, PostgreSQL и очередь Activepieces находятся в именованных томах. Сохраняй резервные копии вне репозитория и храни соответствующий файл окружения вместе с зашифрованной копией. Активные подключения Activepieces зависят от `AP_ENCRYPTION_KEY`. Базы сохраняют свои первоначальные пароли после инициализации, поэтому для ротации нужно обновить учётные данные в самой БД.
 
-Для копии ERPNext используй `docker compose exec erpnext-backend bench --site accessflow.localhost backup --with-files`, затем скопируй полученные файлы за пределы Compose. Для копии PostgreSQL используй `docker compose exec -T activepieces-db pg_dump -U activepieces -Fc activepieces` с перенаправлением в файл вне проекта. Восстановление проверяй в отдельном проекте Compose с соответствующим ключом шифрования Activepieces. [Bench Backup](https://docs.frappe.io/framework/user/en/bench/reference/backup) · [pg_dump](https://www.postgresql.org/docs/16/app-pgdump.html)
+Для копии ERPNext выполни `make STAGE=prod erpnext-backup`, затем скопируй полученные файлы за пределы Compose. Для копии PostgreSQL Activepieces выполни `make STAGE=prod activepieces-backup > /путь/к/резервным-копиям/activepieces.dump`. Восстановление проверяй в отдельном проекте Compose с соответствующим ключом шифрования Activepieces. [Bench Backup](https://docs.frappe.io/framework/user/en/bench/reference/backup) · [pg_dump](https://www.postgresql.org/docs/16/app-pgdump.html)
 
 Обновляй образы после создания резервной копии и сверки инструкции версии. Для действующего PROD-стенда после обновления репозитория запусти сборку и миграцию из корня проекта.
 
 ```sh
 make STAGE=prod up
-ACCESSFLOW_STAGE=prod docker compose --env-file docker/.env.prod exec -T erpnext-backend bench --site accessflow.localhost migrate
+make STAGE=prod erpnext-migrate
 make STAGE=prod smoke
 ```
 
-`ERPNEXT_IMAGE` задаёт базовый образ ERPNext, поверх которого собирается образ с приложением `access_flow`. Если изменилось имя сайта, подставь значение `ERPNEXT_SITE` в команду миграции. [Bench Migrate](https://docs.frappe.io/framework/user/en/bench/reference/migrate) · [Сборка образа с приложениями](https://frappe.github.io/frappe_docker/02-setup/02-build-setup.html)
+`ERPNEXT_IMAGE` задаёт базовый образ ERPNext, поверх которого собирается образ с приложением `access_flow`. Миграция использует имя сайта из `ERPNEXT_SITE`. Для очистки кеша сайта выполни `make STAGE=prod erpnext-clear-cache`. [Bench Migrate](https://docs.frappe.io/framework/user/en/bench/reference/migrate) · [Сборка образа с приложениями](https://frappe.github.io/frappe_docker/02-setup/02-build-setup.html)
