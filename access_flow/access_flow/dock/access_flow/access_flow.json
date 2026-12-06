@@ -1,0 +1,15 @@
+{
+  "app": "access_flow",
+  "doctype": "Dock",
+  "items": [
+    {
+      "icon": "shield-check",
+      "link_to": "Access Flow",
+      "link_type": "Sidebar",
+      "title": "Access Flow"
+    }
+  ],
+  "name": "access_flow",
+  "standard": 1,
+  "user": ""
+}

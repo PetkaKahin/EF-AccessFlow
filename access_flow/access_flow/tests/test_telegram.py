@@ -30,10 +30,10 @@ class TestTelegram(IntegrationTestCase):
             first_name=label, send_welcome_email=0,
         ).insert().name
 
-    def issue_link(self):
+    def issue_link(self, approver=None):
         frappe.set_user("Administrator")
         with patch.dict(os.environ, {"TELEGRAM_BOT_USERNAME": "AccessFlowTestBot"}):
-            url = telegram.issue_link(self.approver)["url"]
+            url = telegram.issue_link(approver or self.approver)["url"]
         return re.search(r"start=af_(.+)$", url)[1]
 
     def make_request(self):
@@ -73,6 +73,19 @@ class TestTelegram(IntegrationTestCase):
         self.assertIsNone(telegram_delivery.claim_notification(request))
         frappe.db.set_value(telegram.REQUEST, request, "telegram_retry_at", add_to_date(lease, minutes=-3))
         self.assertEqual(telegram_delivery.claim_notification(request)[3], token)
+
+    def test_only_the_assigned_approver_receives_and_decides_the_request(self):
+        request = self.make_request()
+        other = self.make_user(f"other-approver-{secrets.token_hex(4)}")
+        other_telegram = str(int(self.telegram_id) + 1)
+        self.assertTrue(telegram.bind_account(self.issue_link(other), other_telegram))
+        self.assertIsNone(telegram_delivery.claim_notification(request))
+
+        self.assertTrue(telegram.bind_account(self.issue_link(), self.telegram_id))
+        _, recipient, _, token = telegram_delivery.claim_notification(request)
+        self.assertEqual(recipient, self.telegram_id)
+        self.assertEqual(telegram.decide_access_request(request, "Approved", token, other_telegram), "forbidden")
+        self.assertEqual(telegram.decide_access_request(request, "Approved", token, self.telegram_id), "Approved")
 
     def test_notification_requires_explicit_acknowledgement(self):
         response = requests.Response()

@@ -1,4 +1,6 @@
 Access Duration,Срок доступа
+Employee Receiving Access,Кому нужен доступ
+Select the employee who needs access. The requester is the signed-in user who creates this request.,"Выберите сотрудника. Заявителем будет пользователь ERPNext, создавший заявку."
 Days,На N дней,Access Request
 Until Date and Time,До даты и времени,Access Request
 Until Manually Revoked,До ручного отключения,Access Request
@@ -22,6 +24,8 @@ Telegram Notification,Уведомление Telegram
 Retrying,Ожидает повторной отправки,Access Request
 Sent,Отправлено,Access Request
 Access Flow Manager,Руководитель Access Flow
+Access Requests,Заявки на доступ
+Access Services,Сервисы доступа
 Access Request Overview,Сводка по заявкам на доступ
 Request Scope,Охват заявок
 All Requests,Все заявки

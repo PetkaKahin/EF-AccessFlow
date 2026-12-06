@@ -157,7 +157,7 @@ def notification_payload(request, recipient, token):
 
     return {
         "chat_id": recipient,
-        "text": f"Заявка {request.name}\nСотрудник: {request.employee}\nСервисы: {services}\nСрок: {duration}"[:4096],
+        "text": f"Заявка {request.name}\nКому нужен доступ: {request.employee}\nСервисы: {services}\nСрок: {duration}"[:4096],
         "reply_markup": {"inline_keyboard": [[
             {"text": "Согласовать", "callback_data": f"af:a:{request.name}:{token}"},
             {"text": "Отклонить", "callback_data": f"af:r:{request.name}:{token}"},

@@ -1,0 +1,10 @@
+{
+  "app": "access_flow",
+  "doctype": "Desktop Icon",
+  "icon": "shield-check",
+  "icon_type": "Link",
+  "label": "Access Flow",
+  "link_type": "Workspace Sidebar",
+  "name": "Access Flow",
+  "standard": 1
+}

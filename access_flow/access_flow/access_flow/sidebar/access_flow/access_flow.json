@@ -1,0 +1,32 @@
+{
+  "app": "access_flow",
+  "doctype": "Sidebar",
+  "header_icon": "shield-check",
+  "items": [
+    {
+      "icon": "list-checks",
+      "label": "Access Requests",
+      "link_to": "Access Request",
+      "link_type": "DocType",
+      "type": "Link"
+    },
+    {
+      "icon": "chart-column",
+      "label": "Access Request Overview",
+      "link_to": "Access Request Overview",
+      "link_type": "Report",
+      "type": "Link"
+    },
+    {
+      "icon": "key-round",
+      "label": "Access Services",
+      "link_to": "Access Service",
+      "link_type": "DocType",
+      "type": "Link"
+    }
+  ],
+  "module": "Access Flow",
+  "name": "Access Flow",
+  "standard": 1,
+  "title": "Access Flow"
+}

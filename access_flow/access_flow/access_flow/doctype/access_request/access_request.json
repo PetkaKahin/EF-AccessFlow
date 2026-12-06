@@ -21,7 +21,8 @@
   "fields": [
     {
       "fieldname": "employee",
-      "label": "Employee",
+      "label": "Employee Receiving Access",
+      "description": "Select the employee who needs access. The requester is the signed-in user who creates this request.",
       "fieldtype": "Link",
       "options": "Employee",
       "reqd": 1,
