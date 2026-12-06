@@ -1,6 +1,35 @@
 # Демонстрация доставки в Activepieces
 
-Первый автопрогон проверяет опубликованный flow доставки. Он подаёт тестовое событие `Approved`, настраивает ответы Mock Server и сверяет поступившие запросы и итоговые состояния. Для входа и адресов получателей используется [тестовый образец](../tests/activepieces/delivery.example.json). Контракт ERPNext согласуется отдельно.
+## Настройка выдачи после согласования
+
+1. Импортируй [access_request_demo_delivery.json](../activepieces/access_request_demo_delivery.json) в Activepieces. В **Catch Webhook** заполни значение заголовка `X-AccessFlow-Demo-Token` отдельным секретом, например результатом `openssl rand -hex 32`. Опубликуй flow.
+2. Укажи в `.env` для DEV или `docker/.env.prod` для стенда две переменные. В `ACCESSFLOW_DEMO_DELIVERY_URL` вставь внутренний адрес `http://activepieces/api/v1/webhooks/<flow-id>/sync`. В `ACCESSFLOW_DEMO_DELIVERY_SECRET` укажи значение из шага 1.
+3. Пересобери ERPNext, перезапусти контейнеры с новым окружением и выполни миграцию. Для стенда команды идут с `STAGE=prod` по [инструкции обновления](docker.md#обновления-и-данные). Убедись, что планировщик ERPNext запущен.
+4. Создай заявку на Jira и GitLab с одним согласующим и согласуй её в Telegram. В карточке заявки обнови страницу и посмотри колонку **Демонстрационная выдача**. Встроенные ожидания Mock Server дают Jira HTTP 200 и GitLab HTTP 503. Путь строится по имени из справочника **Access Service** с учётом регистра.
+
+Чтобы во время показа переключить GitLab на HTTP 200, вызови управление Mock Server внутри сети Compose:
+
+```sh
+ACCESSFLOW_STAGE=prod docker compose --env-file docker/.env.prod exec -T activepieces node --input-type=module - <<'JS'
+const response = await fetch("http://mockserver:1080/mockserver/expectation", {
+    method: "PUT",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({
+        id: "accessflow-demo-gitlab",
+        priority: 10,
+        httpRequest: { method: "POST", path: "/accessflow-demo/service-GitLab" },
+        httpResponse: { statusCode: 200 },
+    }),
+});
+if (!response.ok) throw new Error(`Mock Server returned HTTP ${response.status}`);
+JS
+```
+
+Открой заявку под `System Manager`, нажми **Повторить доставку** и выбери GitLab. После завершения обнови карточку. У обеих строк будет состояние «Доставлен». История решения содержит одну запись. Для возврата исходного поведения установи тем же вызовом HTTP 503. Начальные ожидания также применяются при перезапуске Mock Server. [Контракт выдачи](integrations.md#демонстрационные-вебхуки-для-внешних-сервисов)
+
+## Изолированная проверка сценария с несколькими получателями
+
+Автопрогон подаёт в тестовый flow событие `Approved`, настраивает ответы Mock Server и сверяет поступившие запросы и итоговые состояния. Для входа и адресов получателей используется [тестовый образец](../tests/activepieces/delivery.example.json).
 
 ## Ручная настройка flow
 

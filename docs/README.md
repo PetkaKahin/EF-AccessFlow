@@ -1,6 +1,6 @@
 # Документация EF-AccessFlow
 
-Проектный Compose поднимает ERPNext, Activepieces и Mock Server. Приложение `access_flow` содержит форму заявки, справочник сервисов и серверную часть Telegram-согласования. В каталоге `activepieces/` лежат два сценария для импорта в Activepieces.
+Проектный Compose поднимает ERPNext, Activepieces и Mock Server. Приложение `access_flow` содержит форму заявки, справочник сервисов и серверную часть Telegram-согласования и демонстрационной выдачи. В каталоге `activepieces/` лежат сценарии для импорта в Activepieces.
 
 | Что нужно выяснить | Где смотреть |
 | --- | --- |

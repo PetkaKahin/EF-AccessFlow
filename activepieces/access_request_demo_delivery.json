@@ -1,0 +1,102 @@
+{
+  "name": "access_request_demo_delivery",
+  "type": "CUSTOM",
+  "summary": "Forward one approved service to Mock Server.",
+  "description": "Return the Mock Server response status to ERPNext.",
+  "tags": [],
+  "blogUrl": null,
+  "metadata": {
+    "externalId": "access_request_demo_delivery"
+  },
+  "author": "AccessFlow",
+  "categories": [],
+  "pieces": [
+    "@activepieces/piece-webhook",
+    "@activepieces/piece-http"
+  ],
+  "flows": [
+    {
+      "displayName": "access_request_demo_delivery",
+      "trigger": {
+        "name": "trigger",
+        "type": "PIECE_TRIGGER",
+        "displayName": "Catch Webhook",
+        "valid": false,
+        "lastUpdatedDate": "2026-12-05T00:00:00.000Z",
+        "settings": {
+          "pieceName": "@activepieces/piece-webhook",
+          "pieceVersion": "0.1.45",
+          "input": {
+            "authType": "header",
+            "authFields": {
+              "headerName": "X-AccessFlow-Demo-Token",
+              "headerValue": ""
+            }
+          },
+          "propertySettings": {},
+          "triggerName": "catch_webhook"
+        },
+        "nextAction": {
+          "name": "deliver_service",
+          "type": "PIECE",
+          "displayName": "Send to Mock Server",
+          "valid": true,
+          "lastUpdatedDate": "2026-12-05T00:00:00.000Z",
+          "settings": {
+            "pieceName": "@activepieces/piece-http",
+            "pieceVersion": "0.13.5",
+            "input": {
+              "url": "http://mockserver:1080/accessflow-demo/{{trigger['output']['body']['route']}}",
+              "method": "POST",
+              "headers": {
+                "Idempotency-Key": "{{trigger['output']['body']['payload']['delivery_id']}}"
+              },
+              "authType": "NONE",
+              "body_type": "json",
+              "body": {
+                "data": "{{trigger['output']['body']['payload']}}"
+              },
+              "timeout": 2,
+              "followRedirects": false,
+              "failureMode": "continue_all"
+            },
+            "propertySettings": {},
+            "actionName": "send_request",
+            "errorHandlingOptions": {
+              "continueOnFailure": {
+                "value": true
+              }
+            }
+          },
+          "nextAction": {
+            "name": "respond",
+            "type": "PIECE",
+            "displayName": "Return Response",
+            "valid": true,
+            "lastUpdatedDate": "2026-12-05T00:00:00.000Z",
+            "settings": {
+              "pieceName": "@activepieces/piece-webhook",
+              "pieceVersion": "0.1.45",
+              "input": {
+                "responseType": "json",
+                "fields": {
+                  "status": 200,
+                  "body": {
+                    "status": "{{deliver_service['output']['status']}}"
+                  }
+                },
+                "respond": "stop"
+              },
+              "propertySettings": {},
+              "actionName": "return_response"
+            }
+          }
+        }
+      },
+      "valid": false,
+      "schemaVersion": "28",
+      "notes": []
+    }
+  ],
+  "status": "PUBLISHED"
+}

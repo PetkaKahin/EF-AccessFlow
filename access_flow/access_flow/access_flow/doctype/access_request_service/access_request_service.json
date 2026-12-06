@@ -3,7 +3,9 @@
   "name": "Access Request Service",
   "module": "Access Flow",
   "field_order": [
-    "service"
+    "service",
+    "demo_delivery_state",
+    "demo_started_at"
   ],
   "fields": [
     {
@@ -13,6 +15,21 @@
       "options": "Access Service",
       "reqd": 1,
       "in_list_view": 1
+    },
+    {
+      "fieldname": "demo_delivery_state",
+      "label": "Demo Delivery",
+      "fieldtype": "Select",
+      "options": "\nWaiting\nDelivered\nFailed",
+      "in_list_view": 1,
+      "read_only": 1
+    },
+    {
+      "fieldname": "demo_started_at",
+      "label": "Demo Delivery Started At",
+      "fieldtype": "Datetime",
+      "hidden": 1,
+      "read_only": 1
     }
   ],
   "istable": 1,

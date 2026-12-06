@@ -29,3 +29,10 @@ Assigned to Me,Назначенные мне
 Average Time to Decision (Hours),"Среднее время до решения, ч"
 Choose a supported request scope.,Выберите допустимый охват заявок.
 From Date must be on or before To Date.,Дата начала должна быть не позже даты окончания.
+Demo Delivery,Демонстрационная выдача
+Waiting,Ожидает отправки,Access Request Service
+Delivered,Доставлен,Access Request Service
+Failed,Ошибка,Access Request Service
+Retry Demo Delivery,Повторить доставку
+Only failed deliveries on this approved request can be retried.,Повторить можно только сбойную доставку по этой согласованной заявке.
+Demo delivery is not configured.,Демонстрационная доставка не настроена.

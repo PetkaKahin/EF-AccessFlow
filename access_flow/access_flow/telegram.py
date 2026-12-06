@@ -184,4 +184,8 @@ def decide_access_request(request_id, decision, token, telegram_id):
         "Info", _("Telegram decision {0} by {1}.").format(_(decision), escape_html(binding.name)),
         comment_email=binding.name,
     )
+    if decision == "Approved":
+        from access_flow.demo_delivery import prepare
+
+        prepare(request_id)
     return decision

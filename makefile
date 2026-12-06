@@ -11,7 +11,7 @@ endif
 COMPOSE := ACCESSFLOW_STAGE="$(STAGE)" docker compose --env-file "$(ENV_FILE)"
 
 .DEFAULT_GOAL := help
-.PHONY: help env init config up ps logs down smoke test-delivery telegram-check telegram-webhook
+.PHONY: help env init config up ps logs down smoke test-delivery test-access test-demo-delivery telegram-check telegram-webhook
 
 help:
 	@printf '%s\n' 'make init          Create local settings and start the stack' \
@@ -20,6 +20,8 @@ help:
 		'make ps / logs     Inspect services (optionally SERVICE=activepieces)' \
 		'make down          Stop the stack and preserve volumes' \
 		'make test-delivery Run the Activepieces delivery tests (DEV)' \
+		'make test-access   Run Frappe permissions, report and Telegram tests (DEV)' \
+		'make test-demo-delivery Run the configured ERPNext → Activepieces → Mock Server demo (DEV)' \
 		'make telegram-check Verify the configured Telegram route without changing the webhook' \
 		'make telegram-webhook Register the configured Telegram webhook' \
 		'STAGE=prod         Select production configuration'
@@ -66,3 +68,11 @@ test-delivery:
 			export ACCESSFLOW_MOCK_SERVER_URL="http://$$mockserver"; \
 		fi; \
 		python3 -B tests/activepieces/test_delivery.py -v
+
+test-access:
+	@test "$(STAGE)" = dev
+	$(COMPOSE) exec -T erpnext-backend sh -c 'bench --site "$$ERPNEXT_SITE" run-tests --app access_flow'
+
+test-demo-delivery:
+	@test "$(STAGE)" = dev
+	$(COMPOSE) exec -T erpnext-backend sh -c 'bench_dir=$$PWD; cd sites && "$$bench_dir/env/bin/python" -m access_flow.tests.demo_acceptance -v'

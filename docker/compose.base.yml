@@ -32,6 +32,8 @@ x-telegram-configuration: &telegram-configuration
   TELEGRAM_WEBHOOK_SECRET: ${TELEGRAM_WEBHOOK_SECRET:-}
   TELEGRAM_DELIVERY_URL: ${TELEGRAM_DELIVERY_URL:-}
   TELEGRAM_DELIVERY_SECRET: ${TELEGRAM_DELIVERY_SECRET:-}
+  ACCESSFLOW_DEMO_DELIVERY_URL: ${ACCESSFLOW_DEMO_DELIVERY_URL:-}
+  ACCESSFLOW_DEMO_DELIVERY_SECRET: ${ACCESSFLOW_DEMO_DELIVERY_SECRET:-}
 
 services:
   erpnext-db:
@@ -226,6 +228,10 @@ services:
   mockserver:
     image: ${MOCKSERVER_IMAGE:-mockserver/mockserver:9.4.0}
     restart: unless-stopped
+    environment:
+      MOCKSERVER_INITIALIZATION_JSON_PATH: /config/demo-expectations.json
+    volumes:
+      - ./mockserver/demo-expectations.json:/config/demo-expectations.json:ro
 
   telegram-webhook:
     profiles: [telegram-setup]

@@ -38,6 +38,9 @@ class AccessRequest(Document):
         self.telegram_retry_at = None
         self.telegram_notified_for = None
         self.telegram_action_token = None
+        for row in self.services:
+            row.demo_delivery_state = None
+            row.demo_started_at = None
         self.telegram_action_binding = None
 
     def after_insert(self):

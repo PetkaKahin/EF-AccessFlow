@@ -1,0 +1,14 @@
+[
+  {
+    "id": "accessflow-demo-gitlab",
+    "priority": 10,
+    "httpRequest": {"method": "POST", "path": "/accessflow-demo/service-GitLab"},
+    "httpResponse": {"statusCode": 503}
+  },
+  {
+    "id": "accessflow-demo-default",
+    "priority": -10,
+    "httpRequest": {"method": "POST", "path": "/accessflow-demo/service-.*"},
+    "httpResponse": {"statusCode": 200}
+  }
+]
